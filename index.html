@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>원석가게</title>
+<meta name="claude:search" content="원석가게는 원석 가게 사장님이 되어 보는 3D 웹 인크리멘탈 게임이에요. 탁자에 쏟아진 원석을 누른 채 쓸어 담아 선반에 정리하고, 번 돈으로 가게를 업그레이드해 골목 좌판에서 원석 궁전까지 키워요. 분홍 석영 장부 같은 화면에 도감과 보석함이 있어요.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=Jua&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <main id="view">
+    <canvas id="stage" aria-label="원석 가게. 원석을 누른 채 쓸어 담고 놓으면 선반으로 날아가요."></canvas>
+    <div id="hud">
+      <div id="money-box">
+        <span id="coin" aria-hidden="true"></span>
+        <div>
+          <div id="money" class="num">0</div>
+          <div id="rate" class="num">초당 0</div>
+        </div>
+      </div>
+      <div id="top-btns">
+        <button type="button" class="icon-btn" id="btn-sound" aria-label="소리 끄기"></button>
+        <button type="button" class="icon-btn" id="btn-menu" aria-label="메뉴"></button>
+      </div>
+      <section id="order" aria-label="단골 주문" hidden></section>
+      <div id="clear" role="status" hidden></div>
+      <p id="hint" role="status" hidden></p>
+      <div id="bottom">
+        <div id="tidy" hidden>
+          <span class="bar"><i></i></span>
+          <span class="tidy-label num"></span>
+        </div>
+        <div id="actions">
+          <button type="button" id="btn-pour">
+            <span class="fill" aria-hidden="true"></span>
+            <span class="pour-ico" aria-hidden="true"></span>
+            <span class="pour-label">하역하기</span>
+          </button>
+          <button type="button" id="btn-gold" hidden>
+            <span class="fill" aria-hidden="true"></span>
+            <span class="gold-ico" aria-hidden="true"></span>
+            <span class="gold-label num">골든타임</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+  <aside id="panel" aria-label="가게 장부">
+    <div id="tabs" role="tablist"></div>
+    <button type="button" id="strip"></button>
+    <div id="pages"></div>
+  </aside>
+</div>
+<div id="toasts" aria-live="polite"></div>
+<div id="modals"></div>
+<script src="vendor/three.min.js"></script>
+<script src="js/crystals-a.js"></script>
+<script src="js/crystals-b.js"></script>
+<script src="js/data.js"></script>
+<script src="js/forms.js"></script>
+<script src="js/codex.js"></script>
+<script src="js/wasm.js"></script>
+<script src="js/core.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/gems3d.js"></script>
+<script src="js/post.js"></script>
+<script src="js/shop3d.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
