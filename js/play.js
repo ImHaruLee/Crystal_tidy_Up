@@ -30,12 +30,32 @@ window.GS = window.GS || {};
   const POSES = {}, TILT = { 6: .3, 9: .55, 13: .5, 16: .6, 18: .45, 20: .75, 21: .3, 23: .8, 25: -.12, 24: .4 }; // 모양마다 똑같이 정돈된 자세
   const pose = g => { const h = g.shape ??= GS.Gems.shape(g.kind, g.seed); return POSES[h] ||= new Q().setFromEuler(new THREE.Euler(TILT[h] ?? .2, h === 25 ? .2 : h === 12 || h === 21 || h === 22 ? .25 : .45, 0)); };
 
+  // 가게를 먼저 열고(plain: 가벼운 재질), 무거운 재질은 뒤에서 준비되는 대로 갈아입힌다(dress)
+  let warm = false, dressing = 0; const liteOf = new WeakMap();
+  function plain() {
+    scene.traverse(o => { const m = o.material; if (!m?.isMeshStandardMaterial) return; let l = liteOf.get(m);
+      if (!l) liteOf.set(m, l = new THREE.MeshLambertMaterial({ map: m.map, color: m.color, vertexColors: m.vertexColors, flatShading: m.flatShading, emissive: m.emissive, emissiveIntensity: m.emissiveIntensity, side: m.side, transparent: m.transparent, opacity: m.opacity }));
+      o.userData.rich = m; o.material = l; });
+  }
+  const rest = ms => new Promise(r => setTimeout(r, ms));
+  async function cook(mesh, m) { // 화면을 멈추지 않고 재질 하나를 준비한다
+    const g = new THREE.Group(), c = mesh.isInstancedMesh ? new THREE.InstancedMesh(mesh.geometry, m, 1) : new THREE.Mesh(mesh.geometry, m); if (mesh.instanceColor) c.instanceColor = mesh.instanceColor; g.add(c);
+    const at = renderer.getRenderTarget(); renderer.setRenderTarget(post.main); let p; try { p = renderer.compileAsync(g, cam, scene); } finally { renderer.setRenderTarget(at); } await Promise.race([p, rest(60000)]);
+  }
+  async function dress() {
+    const me = ++dressing; if (level > 2) return; const by = new Map(); scene.traverse(o => { const m = o.userData.rich; if (m) (by.get(m) || by.set(m, []).get(m)).push(o); });
+    for (const [m, os] of by) { await cook(os[0], m).catch(() => {}); if (me !== dressing) return; os.forEach(o => { o.material = m; delete o.userData.rich; }); await rest(60); }
+  }
+  async function finish() {
+    await rest(250); const m = batch.finish(); await rest(30); await cook(batch.obj, m).catch(() => {}); batch.obj.material = m; GS.Gems.ready(); warm = true; await rest(200); await dress(); steady = true; slow = seen = 0;
+  }
+
   function rebuild() {
     const oldCells = Object.fromEntries(cells.map(c => [c.gem, c.items]));
     L = layout(); L.cells.forEach(c => { c.items = oldCells[c.gem] || []; delete oldCells[c.gem]; c.inflight = 0; c.flash = 0; c.hot = false; });
     Object.values(oldCells).flat().forEach(kill); cells = L.cells;
     fly.forEach(f => { const c = cells.find(c => c.kind === f.g.kind); if (c) { f.cell = c; c.inflight++; f.idx = c.items.length + c.inflight - 1; } });
-    if (GS.Shop) GS.Shop.build(scene, L, GS.S.stage);
+    if (GS.Shop) { GS.Shop.build(scene, L, GS.S.stage); plain(); if (warm) dress(); }
     GS.wasm.phys_tray(L.tray.x, L.tray.z, L.tray.hw, L.tray.hd, L.tray.rim); GS.wasm.phys_wake(0, 0, 99);
     if (GS.Shop?.envColors) { const e = GS.Shop.envColors; batch.u.sky.value.copy(e.sky); batch.u.ground.value.copy(e.ground); batch.u.key.value.copy(e.key); }
     if (GS.Shop?.lightDir) batch.u.L.value.copy(GS.Shop.lightDir).normalize();
@@ -90,7 +110,7 @@ window.GS = window.GS || {};
     if (geoGeo) return; const nz = (x, y, z) => Math.sin(x * 3.1 + y * 1.7) * Math.cos(z * 2.9 - x) * .5 + Math.sin(y * 6.3 + z * 5.1) * .25;
     geoGeo = new THREE.IcosahedronGeometry(1, 5); const p = geoGeo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = .93 + nz(x, y, z) * .09; p.setXYZ(i, x * k, y * k, z * k); } geoGeo.computeVertexNormals();
     const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d'); x.fillStyle = '#7a5a48'; x.fillRect(0, 0, 128, 128); for (let i = 0; i < 900; i++) { x.fillStyle = ['#8d6c57', '#64483a', '#9c7d66', '#573d31'][i & 3]; x.globalAlpha = .5; x.beginPath(); x.arc(rnd(128), rnd(128), rnd(1, 5), 0, 7); x.fill(); }
-    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; geoMat = new THREE.MeshStandardMaterial({ map: tx, roughness: .95 }); crackMat = new THREE.MeshBasicMaterial({ color: 0xc58bff });
+    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; geoMat = new THREE.MeshLambertMaterial({ map: tx }); crackMat = new THREE.MeshBasicMaterial({ color: 0xc58bff });
     halfGeo = new THREE.SphereGeometry(.93, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2);
     const c2 = document.createElement('canvas'); c2.width = c2.height = 256; const g = c2.getContext('2d'), gr = [[128, '#5d4436'], [116, '#e9dccb'], [106, '#8fa3b8'], [99, '#f3ece6'], [92, '#6a7f9c'], [85, '#ffffff'], [79, '#5a2a94'], [60, '#3a1268'], [36, '#220740']];
     for (const [r, col] of gr) { g.fillStyle = col; g.beginPath(); for (let a = 0; a <= 64; a++) { const an = a / 64 * 6.2832, rr = r + Math.sin(an * 5) * 2.4 + Math.sin(an * 3 + 1) * 3; g.lineTo(128 + Math.cos(an) * rr, 128 + Math.sin(an) * rr); } g.fill(); }
@@ -108,14 +128,14 @@ window.GS = window.GS || {};
     g.hp--; g.shake = 1; g.lines[g.hp].visible = true; sound('crack', { n: 4 - g.hp, pan: pan(g.p.x) }); GS.wasm.phys_push(g.p.x, g.p.z, 2, -.10); burst(g.p, 0xb99a80, 8, .9);
     if (g.hp > 0) return;
     const { x, y, z } = g.p; unbody(g); scene.remove(g.m); g.lines.forEach(l => l.geometry.dispose()); geodes.splice(geodes.indexOf(g), 1); GS.S.geodes++; sound('geode', { pan: pan(x) }); GS.wasm.phys_push(x, z, 3, -.16);
-    for (const s of [-1, 1]) { const h = new THREE.Group(), o = new THREE.Mesh(halfGeo, geoMat), d = new THREE.Mesh(new THREE.CircleGeometry(.92, 40), new THREE.MeshStandardMaterial({ map: GS._agate, roughness: .35 })); d.rotation.x = Math.PI / 2; d.material.side = THREE.DoubleSide; h.add(o, d);
+    for (const s of [-1, 1]) { const h = new THREE.Group(), o = new THREE.Mesh(halfGeo, geoMat), d = new THREE.Mesh(new THREE.CircleGeometry(.92, 40), new THREE.MeshLambertMaterial({ map: GS._agate })); d.rotation.x = Math.PI / 2; d.material.side = THREE.DoubleSide; h.add(o, d);
       for (let i = 0; i < 16; i++) { const a = rnd(6.28), r = Math.sqrt(rnd()) * .55, k = new THREE.Mesh(CONE, CONEM); k.position.set(Math.cos(a) * r, -.10, Math.sin(a) * r); k.scale.setScalar(rnd(.6, 1.2)); k.rotation.set(Math.PI + rnd(-.4, .4), 0, rnd(-.4, .4)); h.add(k); }
       h.position.set(x, y + .4, z); scene.add(h); leaving.push({ half: h, t: 0, s, v: new V(s * 3.2, 7, .8) }); }
     const ks = cells.slice(-Math.max(3, GS.S.stage)).map(c => c.kind), n = Math.min(C.stat.geode, free.length);
     for (let i = 0; i < n; i++) { const a = rnd(6.28), v = rnd(.03, .09); drop(ks[Math.floor(rnd(ks.length))], x + Math.cos(a) * .3, y + .4 + i * .02, z + Math.sin(a) * .3, Math.cos(a) * v, rnd(.12, .24), Math.sin(a) * v); }
     burst(g.p, 0xc58bff, 34, 2.2);
   }
-  const CONE = new THREE.ConeGeometry(.12, .34, 6), CONEM = new THREE.MeshStandardMaterial({ color: 0x9a55e8, emissive: 0x4a1690, roughness: .15, metalness: .1, flatShading: true });
+  const CONE = new THREE.ConeGeometry(.12, .34, 6), CONEM = new THREE.MeshLambertMaterial({ color: 0x9a55e8, emissive: 0x4a1690, flatShading: true });
 
   // ---------- 손 ----------
   const plane = new THREE.Plane(new V(0, 1, 0), 0), tmp = new V(), tmp2 = new V(), tq = new Q();
@@ -254,12 +274,13 @@ window.GS = window.GS || {};
     sparks.geometry.attributes.position.needsUpdate = sparks.geometry.attributes.color.needsUpdate = true;
     GS.Shop?.update(t, dt); calls = 0; post.render(scene, cam, any ? 1 : 0);
   }
-  let slow = 0, seen = 0, dpr = 1, post, calls = 0, acc = 0, level = 0, frames = 0;
+  let slow = 0, seen = 0, steady = false, prev = 0, dpr = 1, post, calls = 0, acc = 0, level = 0, frames = 0;
   // 화질 4단계: 느리면 1초 안에 내려간다. 원석이 손을 따라오는 게 먼저다.
   function quality(q) { level = q; dpr = Math.min([2, 1.25, 1, .7][q], window.devicePixelRatio || 1); post.level(q); if (W) sizeUp(); }
   function frame(now) {
     requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (raw > 5) bg(raw); if (GS.Game.paused) return;
-    if (raw < 2 && ++frames > 4) { slow += raw; seen++; if (seen >= 40 || slow > .9) { const ms = slow / seen; if (ms > .026 && level < 3) { quality(ms > .07 ? 3 : level + 1); frames = 0; } slow = seen = 0; } }
+    ++frames; const spike = raw > .12 && prev < .05; prev = raw; // 준비하느라 잠깐 멈춘 것은 느린 기기로 치지 않는다
+    if (raw < 2 && frames > 4 && !spike && (steady || raw > .05)) { slow += raw; seen++; if (seen >= 40 || slow > .9) { const ms = slow / seen; if (ms > .026 && level < 3) { quality(ms > .07 ? 3 : level + 1); frames = 0; } slow = seen = 0; } }
     renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = level < 1 || level < 3 && frames % 3 === 0 || frames < 3;
     const dt = Math.min(.15, Math.max(.001, raw)), n = Math.ceil(dt / .034); for (let i = 0; i < n; i++) step(dt / n); draw(dt); GS.UI?.frame(dt);
   }
@@ -289,11 +310,11 @@ window.GS = window.GS || {};
       GS.on('stage', d => { if (GS.S.stage !== stage) { rebuild(); if (!d.quiet) { sound('expand'); wave = t; } GS.Audio?.setAmbience?.(GS.S.stage, true); } if (d.quiet) { clearAll(); } });
       GS.on('load', () => { clearAll(); if (GS.S.stage !== stage) rebuild(); fillShelves(); });
       GS.on('buy', d => { if (d.id === 'shelf') cells.forEach(settle); sound('buy'); }); GS.on('orderDone', () => sound('orderDone')); GS.on('order', o => o && sound('order')); GS.on('ach', () => sound('ach'));
-      resize(); fillShelves(); truckT = 1; tell(.55); await new Promise(r => setTimeout(r, 30));
-      post.warm = true; renderer.setRenderTarget(post.main); await Promise.race([renderer.compileAsync(scene, cam).catch(() => {}), new Promise(r => setTimeout(r, 20000))]); renderer.setRenderTarget(null); tell(.95);
-      last = performance.now(); requestAnimationFrame(now => { frame(now); tell(1); });
+      GS.Gems.use(renderer); resize(); fillShelves(); truckT = 1; tell(.55); await rest(20);
+      renderer.setRenderTarget(post.main); await Promise.race([renderer.compileAsync(scene, cam).catch(() => {}), rest(8000)]); renderer.setRenderTarget(null); tell(.95);
+      last = performance.now(); requestAnimationFrame(now => { frame(now); tell(1); finish(); });
     },
-    get level() { return level; },
+    get level() { return level; }, get dressed() { return steady; },
     _dbg: { get gems() { return gems; }, get pile() { return pile; }, get cells() { return cells; }, get geodes() { return geodes; }, get cam() { return cam; }, get info() { return renderer.info.render; }, step, addGeode, set gauge(v) { goldGauge = v; }, set truck(v) { truckT = v; } },
   };
   function clearAll() { [...gems].forEach(kill); fly = []; held = []; leaving.forEach(l => l.half && scene.remove(l.half)); leaving = []; geodes.forEach(g => { unbody(g); scene.remove(g.m); }); geodes = []; moles = []; cells.forEach(c => { c.items = []; c.inflight = 0; }); crate = null; GS.Shop?.setCrate(0, 40, 0, 0, false); delivery = { n: 0, value: 0, done: true }; truckT = 1; hand.down = false; }

@@ -579,7 +579,7 @@
 
   function play(name, opt) {
     try {
-      if (!on || !ensure()) return;
+      if (!on || !ctx) return;
       var fn = SOUNDS[name];
       if (!fn) return;
       if (ctx.state !== 'running') { resumeQuiet(ctx); return; }

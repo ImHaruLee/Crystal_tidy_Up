@@ -255,14 +255,19 @@
   function makeMaterials(P) {
     const { env, wood, felt, plaster, brick, marble } = textures();
     const std = (o) => new T.MeshStandardMaterial(Object.assign({ vertexColors: true, metalness: 0 }, o));
+    // 반사광: 미리 흐려 둔 밉맵에서 바로 읽는다(three의 PMREM은 준비가 오래 걸린다)
+    const shine = (o, k, lod) => { const m = std(o); m.onBeforeCompile = (s) => { s.uniforms.eqMap = { value: env };
+      s.fragmentShader = 'uniform sampler2D eqMap;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `{ vec3 rr = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix); vec2 e = vec2(atan(rr.z, rr.x) * .15915494 + .5, asin(clamp(rr.y, -1., 1.)) * .31830989 + .5);
+        outgoingLight += (textureLod(eqMap, e, ${lod}).rgb * material.specularColor + textureLod(eqMap, vec2(.5), 9.).rgb * material.diffuseColor) * ${k}; }\n#include <opaque_fragment>`); };
+      m.customProgramCacheKey = () => 'shine' + k + lod; return m; };
     return {
       wood: std({ map: wood, roughness: 0.62 }),
       matte: std({ roughness: 0.85 }),
       felt: std({ map: felt, roughness: 1 }),
       plaster: std({ map: plaster, roughness: 0.95 }),
       brick: std({ map: brick, roughness: 0.92 }),
-      marble: std({ map: marble, roughness: 0.28, envMap: env, envMapIntensity: 0.35 }),
-      brass: std({ roughness: 0.32, metalness: 0.78, envMap: env, envMapIntensity: 1.25 }),
+      marble: shine({ map: marble, roughness: 0.28 }, '0.35', '2.5'),
+      brass: shine({ roughness: 0.32, metalness: 0.78 }, '1.15', '3.0'),
       rock: std({ roughness: 0.75, flatShading: true }),
       glow: new T.MeshBasicMaterial({ vertexColors: true, color: new T.Color().setScalar(1.35) }), // lamps, bulbs, crystals: bloom picks these up
       paint: new T.MeshBasicMaterial({ vertexColors: true }), // unlit but not emissive
