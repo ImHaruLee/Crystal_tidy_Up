@@ -1,4 +1,4 @@
-/* js/audio.js: healing ASMR WebAudio synth for 원석가게. No audio files, no network.
+/* js/sound.js: healing ASMR WebAudio synth for 원석가게. No audio files, no network.
    GS.Audio.unlock()            call inside a user gesture (safe to call repeatedly)
    GS.Audio.setOn(bool)         master mute; silent no-op while off (also silences ambience)
    GS.Audio.play(name, opt)     opt: { n, v, pan } (n = pitch step / gem count, v = rustle speed 0..1, pan -1..1)

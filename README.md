@@ -30,10 +30,10 @@ python3 -m http.server 8000
 | `js/gems3d.js` | 원석 셰이더: 굴절, 내포물, 띠무늬, 섬광, 오팔 빛 |
 | `js/post.js` | 블룸과 색감 |
 | `js/shop3d.js` | 다섯 단계의 3D 가게, 두더지, 상자 |
-| `js/game.js` | 손, 선반, 하역, 지오드, 게임 진행 |
+| `js/play.js` | 손, 선반, 하역, 지오드, 게임 진행 |
 | `js/core.js`, `js/data.js` | 저장, 경제, 단계와 업그레이드 |
 | `js/crystals-a.js`, `js/crystals-b.js`, `js/forms.js` | 크리스탈 도감과 모양 명칭 |
-| `js/audio.js` | WebAudio로 합성한 ASMR 소리 |
+| `js/sound.js` | WebAudio로 합성한 ASMR 소리 |
 | `js/ui.js`, `style.css` | 화면 |
 | `dev/` | 밸런스 시뮬레이션(`node dev/sim.mjs`), 생성기 검사, 원석 모아 보기 |
 

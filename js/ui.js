@@ -313,7 +313,7 @@ function doBuy(u, repeat) {
   let n = qtyMode === 'max' ? u.max : qtyMode, got = 0;
   if (qtyMode === 10 && S().money < bulk(u).total * (1 - 1e-9)) n = 0; // ×10은 열 단계를 다 살 수 있을 때만
   while (got < n && c.canBuy(u.id) && c.buy(u.id)) got++;
-  if (!got && !repeat) sfx('deny'); // 사는 소리는 game.js가 내요
+  if (!got && !repeat) sfx('deny'); // 사는 소리는 play.js가 내요
   updatePanel();
   return got > 0;
 }
