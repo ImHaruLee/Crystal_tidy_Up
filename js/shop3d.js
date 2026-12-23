@@ -365,7 +365,8 @@
   Shop.build = function (scene, L, stage) {
     stage = clamp(stage | 0, 0, 4);
     dispose();
-    const P = PAL[stage];
+    // 확장해도 같은 창가에서 영업한다. 진열장 장식과 상자만 단계별로 바뀐다.
+    const P = { ...PAL[0], plate: PAL[stage].plate, metal: PAL[stage].metal, trim: PAL[stage].trim };
     const group = (S.group = new T.Group()); group.name = 'shop';
     S.L = L; S.stage = stage;
     const mats = (S.mats = makeMaterials(P));
@@ -396,12 +397,7 @@
 
     buildCubbies(ctx);
     buildTray(ctx);
-    scene.background = null;
-    if (stage === 0) sunroom(ctx, scene);
-    else {
-      [null, room, store, mall, palace][stage](ctx);
-      buildCounterProps(ctx);
-    }
+    sunroom(ctx, scene);
     B.meshes(mats, group);
     buildLabels(ctx);
     buildLights(ctx);
@@ -456,12 +452,11 @@
     const w = cl.w, h = cl.h, zf = cl.z - 0.015, zb = L.wallZ + 0.17, d = zf - zb;
     const base = C(col);
     const front = zf;
-    const key = c.stage === 0 ? 'wood' : 'felt';
+    const key = 'wood';
     // darker toward the back and top, a soft pool of light on the floor
     const ao = (x, y, z) => {
       const dz = clamp((front - z) / d, 0, 1), ty = clamp((y - (cl.y - h / 2)) / h, 0, 1), tx = Math.abs(x - cl.x) / (w / 2);
-      if (c.stage === 0) return (1.25 - .4 * dz) * (1 - .25 * ty ** 4 - .18 * tx ** 4);
-      return lerp(1.15, 0.55, dz) * lerp(1.12, 0.62, ty * ty) * lerp(1.08, 0.72, tx * tx * tx);
+      return (1.25 - .4 * dz) * (1 - .25 * ty ** 4 - .18 * tx ** 4);
     };
     const o = (extra) => Object.assign({ c: base, ao, uv: 0.8 }, extra);
     B.plane(key, cl.x, cl.y, zb, w, h, 6, 6, o());
@@ -489,6 +484,7 @@
 
   function buildCubbies(c) {
     const { B, P, cells, side, L, stage, r, box, gapX } = c;
+    const key = 'wood';
     const depth = box.z - L.wallZ;
     const zc = L.wallZ + depth / 2;
     for (const cl of cells) {
@@ -496,7 +492,6 @@
       const w = cl.w, h = cl.h, x = cl.x, y = cl.y;
       const top = y + h / 2, bot = y - h / 2;
       const wc = C(P.wood).multiplyScalar(0.94 + r() * 0.1);
-      const key = stage === 3 ? 'marble' : stage === 4 ? 'matte' : 'wood';
       // uprights
       for (const s of [-1, 1]) B.box(key, x + s * (w / 2 + side / 2), y + 0.02, zc - 0.03, side + 0.006, h + 0.12, depth - 0.06, { c: wc, cast: true, bevel: 0.02 });
       // shelf plank + label rail
@@ -510,7 +505,7 @@
         for (const s of [-1, 1]) B.add('brass', new T.OctahedronGeometry(0.065), { m: mat4(x + s * (w / 2 + side / 2), top + 0.07, box.z + 0.0, 0, 0, 0, 1, 1, 0.6), c: '#f0c872', flat: true });
       }
       if (stage === 3) {
-        archCorners(c, cl, 'marble', '#e9e2d8', 0.55, false);
+        archCorners(c, cl, 'marble', P.wood, 0.55, false);
         const arc = [];
         const rx = Math.min(0.55, w * 0.42), ry = Math.min(0.55, h * 0.3);
         const cu = new T.CurvePath();
@@ -524,7 +519,7 @@
         B.add('brass', tube, { c: P.trim }); tube.dispose();
       }
       if (stage === 4) {
-        archCorners(c, cl, 'matte', '#efe5cf', 0.7, true);
+        archCorners(c, cl, 'matte', P.wood, 0.7, true);
         for (const s of [-1, 1]) B.box('brass', x + s * (w / 2 + 0.015), y - 0.04, box.z - 0.01, 0.035, h - 0.06, 0.035, { c: P.trim, bevel: 0.012 });
         B.box('brass', x, bot - 0.02, box.z + 0.005, w + side * 2, 0.03, 0.03, { c: P.trim, bevel: 0.01 });
         B.add('glow', new T.OctahedronGeometry(0.085), { m: mat4(x, top + 0.075, box.z + 0.01, 0, 0, 0, 0.8, 1.2, 0.5), c: C('#8fe6ff'), ao: faceShade('#6fd4ff'), flat: true });
@@ -540,7 +535,6 @@
       const rx0 = Math.min(...row.map((q) => q.x - q.w / 2)) - side, rx1 = Math.max(...row.map((q) => q.x + q.w / 2)) + side;
       for (const [a, b] of [[box.x0, rx0], [rx1, box.x1]]) {
         if (b - a < 0.18) continue;
-        const key = stage === 3 ? 'marble' : stage === 4 ? 'matte' : 'wood';
         B.box(key, (a + b) / 2, y - 0.14, box.z - 0.14, b - a - 0.02, h + 0.56, 0.12, { c: C(P.wood2), cast: true });
         B.box(key, (a + b) / 2, y, box.z - 0.08, (b - a) * 0.72, h * 0.72, 0.06, { c: C(P.wood), bevel: 0.03 });
       }
@@ -549,7 +543,6 @@
     const py0 = c.counterY, py1 = box.y0;
     if (py1 - py0 > 0.1) {
       const hh = py1 - py0;
-      const key = stage === 3 ? 'marble' : stage === 4 ? 'matte' : 'wood';
       B.box(key, mid, py0 + hh / 2, box.z - 0.2, w, hh, 0.24, { c: C(P.wood2), cast: true });
       const n = Math.max(2, Math.round(w / 2)), cw = w / n;
       for (let i = 0; i < n; i++) {
@@ -561,7 +554,6 @@
     }
     // crown / side posts
     {
-      const key = stage === 3 ? 'marble' : stage === 4 ? 'matte' : 'wood';
       for (const s of [-1, 1]) {
         const x = (s < 0 ? box.x0 : box.x1) + s * 0.1;
         const hh = box.y1 - c.counterY;
@@ -574,12 +566,6 @@
       B.box(key, mid, box.y1 + 0.08, box.z - 0.22, w + 0.54, 0.2, 0.5, { c: C(P.wood).multiplyScalar(1.05), cast: true, bevel: 0.06 });
       if (stage >= 2) B.box('brass', mid, box.y1 - 0.0, box.z + 0.03, w + 0.4, 0.04, 0.04, { c: P.trim, bevel: 0.012 });
     }
-    if (stage === 0) return;
-    // soft contact shadow of the cabinet on the counter
-    B.plane('matte', mid, c.counterY + 0.012, box.z + 0.28, w, 0.7, 1, 4, {
-      rx: -Math.PI / 2, c: '#000000',
-      ao: (x, y, z) => { const k = C(P.counter); return k.multiplyScalar(clamp(0.35 + (z - box.z) * 1.1, 0.35, 1)); },
-    });
   }
 
   function faceShade(hex, lo) {
@@ -704,8 +690,8 @@
     scene.background = base;
     if (!backdrop) {
       backdrop = new T.TextureLoader().load('assets/sunroom.webp?v=nap-1', texture => {
-        // 로드가 늦더라도 이미 확장한 가게의 배경을 덮지 않는다.
-        if (S.stage === 0) scene.background = texture;
+        // 확장한 상태의 저장본을 바로 열어도 비동기 로드가 끝나면 배경을 연결한다.
+        scene.background = texture;
       });
       backdrop.colorSpace = T.SRGBColorSpace;
     }
@@ -717,7 +703,7 @@
     const span = box.x1 - box.x0, z = box.z;
     // 아치형 모서리, 황동 선과 돌출된 목재 몰딩
     for (const cell of cells) {
-      if (cell.y > (box.y0 + box.y1) / 2) archCorners(c, cell, 'wood', P.wood, .86, false);
+      if (c.stage < 3 && cell.y > (box.y0 + box.y1) / 2) archCorners(c, cell, 'wood', P.wood, .86, false);
       const y = cell.y - cell.h / 2;
       B.box('wood', cell.x, y - .22, z - .05, cell.w + c.gapX, .43, .21, { c: P.wood, bevel: .045 });
       B.box('brass', cell.x, y - .04, z + .065, cell.w + c.gapX, .034, .03, { c: P.trim });

@@ -16,9 +16,12 @@ window.GS = window.GS || {};
     const list = C.unlockedGems(), n = list.length, x0 = -Wv + .35, x1 = Wv - .35, y0 = 1.25, y1 = top;
     let best = null;
     for (let c = 1; c <= n; c++) { if (W < 560 && n > 10 && c > 4) break; const r = Math.ceil(n / c), cw = Math.min(3.1, (x1 - x0) / c), ch = Math.min(2.9, (y1 - y0) / r), s = Math.min(cw * .92, ch * 1.05) - (c * r - n) * .02; if (!best || s > best.s) best = { c, r, cw, ch, s }; }
-    // 창가 원석점은 두 단짜리 책장. 넓은 화면에서도 네 칸이 작아지지 않게 한다.
-    if (GS.S.stage === 0 && n === 4) {
-      best = { c: 2, r: 2, cw: Math.min(10.5, k * 16, Wv - .4), ch: 3.38 };
+    // 확장할 때 책장 폭이 줄어들지 않게 같은 공간 안에 칸을 나눈다.
+    const shelfWidth = 2 * Math.min(10.5, k * 16, Wv - .4);
+    if (n === 4) best = { c: 2, r: 2, cw: shelfWidth / 2, ch: 3.38 };
+    else {
+      best.cw = Math.max(best.cw, shelfWidth / best.c);
+      if (best.r === 2) best.ch = 3.38;
     }
     const { c, r, cw, ch } = best, z = -3.4 + 1.25, y00 = y0 + Math.max(0, (y1 - y0 - r * ch) * .45);
     const out = list.map((g, i) => { const row = Math.floor(i / c), inRow = Math.min(c, n - row * c), col = i - row * c;
