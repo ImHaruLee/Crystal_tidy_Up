@@ -7,13 +7,14 @@
 <meta name="claude:search" content="원석가게는 원석 가게 사장님이 되어 보는 3D 웹 인크리멘탈 게임이에요. 탁자에 쏟아진 원석을 누른 채 쓸어 담아 선반에 정리하고, 번 돈으로 가게를 업그레이드해 골목 좌판에서 원석 궁전까지 키워요. 분홍 석영 장부 같은 화면에 도감과 보석함이 있어요.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=Jua&display=swap">
+<script>{ const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=Jua&display=swap"; window.fontCss = new Promise(r => { l.onload = l.onerror = r; setTimeout(r, 8000); }); document.head.append(l); }</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="app">
   <main id="view">
     <canvas id="stage" aria-label="원석 가게. 원석을 누른 채 쓸어 담고 놓으면 선반으로 날아가요."></canvas>
+<div id="loading" role="status"><p>가게 문을 여는 중이에요</p><b><i></i></b></div>
     <div id="hud">
       <div id="money-box">
         <span id="coin" aria-hidden="true"></span>

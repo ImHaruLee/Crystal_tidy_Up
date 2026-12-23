@@ -136,8 +136,18 @@ window.GS = window.GS || {};
     at(.5, hand.g); reachTo(hand.p); if (g) take(g);
   }
   function take(g) { pile.delete(g); if (g.body >= 0) { GS.wasm.phys_wake(g.p.x, g.p.z, 1.3); unbody(g); } g.st = 'hand'; g.v.set(0, 0, 0); held.push(g); sound('pick', { n: held.length, pan: pan(g.p.x) }); }
+  function overShelf() { // 손끝이 선반 앞인가. 칸 사이 틈에 놓아도 되게 조금 넉넉히 본다
+    reachTo(tmp); return hand.wall && cells.some(c => Math.abs(tmp.x - c.x) < c.w / 2 + .35 && Math.abs(tmp.y - c.y) < c.h / 2 + .45);
+  }
+  function putDown() { // 선반이 아닌 곳에 놓으면 그 자리에 도로 떨어진다
+    const T = L.tray, mx = T.hw - .7, mz = T.hd - .7, x = clamp(hand.p.x, T.x - mx, T.x + mx), z = clamp(hand.p.z, T.z - mz, T.z + mz), left = [];
+    held.forEach((g, i) => { const a = i * 2.39996, d = .3 * Math.sqrt(i); g.s = g.base; const X = clamp(x + Math.cos(a) * d, T.x - mx, T.x + mx), Z = clamp(z + Math.sin(a) * d, T.z - mz, T.z + mz), Y = 1.7 + (i % 5) * .35;
+      if (!body(g, X, Y, Z, 0, -.02, 0)) { left.push(g); return; } g.p.set(X, Y, Z); g.st = 'pile'; pile.add(g); });
+    held = left; GS.wasm.phys_wake(x, z, 2.5); sound('rustle', { v: .4, pan: pan(x) });
+  }
   function up() {
     if (!hand.down) return; hand.down = false; hand.kind = -1; if (!held.length) return;
+    if (!overShelf()) { putDown(); if (!held.length) return; }
     const n = held.length, by = {}; held.forEach(g => by[g.kind] = (by[g.kind] || 0) + 1); GS.S.bestHand = Math.max(GS.S.bestHand, n);
     const gap = Math.min(.05, .75 / n), lot = { left: n, gain: 0, n }; let k = 0;
     held.sort((a, b) => a.kind - b.kind); for (const g of held) toss(g, .02 + k++ * gap, C.handMult(by[g.kind]), lot, k); held = [];
@@ -203,7 +213,7 @@ window.GS = window.GS || {};
     held.forEach((g, i) => { const a = i * 2.39996, r = .30 * Math.sqrt(i), y = i % 3 * .2; tmp.set(hand.p.x + Math.cos(a + t) * r, hand.p.y + y + Math.sin(t * 3 + i) * .04, hand.p.z + Math.sin(a + t) * r * .8);
       g.p.lerp(tmp, 1 - Math.exp(-(20 - Math.min(11, i * .15)) * dt)); g.s += (g.base * .92 - g.s) * dt * 8; tq.setFromAxisAngle(tmp2.set(.2, 1, .1).normalize(), dt * 1.4); g.q.premultiply(tq); });
     // 물리
-    const noise = w.phys_step(dt); if (noise > .9 && t - rustleAt > .09 && !crate) { rustleAt = t; sound('rustle', { v: clamp(noise / 9, .05, .5) }); }
+    let noise = 0; acc = Math.min(acc + dt, .07); while (acc >= 1 / 60) { acc -= 1 / 60; noise += w.phys_step(1 / 60); } if (noise > .9 && t - rustleAt > .09 && !crate) { rustleAt = t; sound('rustle', { v: clamp(noise / 9, .05, .5) }); }
     for (const g of pile) { const o = g.body * 16; g.p.set(bodies[o], bodies[o + 1], bodies[o + 2]); g.q.set(bodies[o + 8], bodies[o + 9], bodies[o + 10], bodies[o + 11]); }
     for (const g of geodes) { const o = g.body * 16; g.p.set(bodies[o], bodies[o + 1], bodies[o + 2]); g.shake *= Math.exp(-7 * dt); g.age += dt; g.m.position.copy(g.p); g.m.position.x += Math.sin(t * 70) * g.shake * .09; g.m.quaternion.set(bodies[o + 8], bodies[o + 9], bodies[o + 10], bodies[o + 11]); if (g.age > 9 && C.stat.mole && (g.auto = (g.auto || 0) + dt) > .8) { g.auto = 0; hitGeode(g); } }
     // 날아가 놓이기
@@ -242,13 +252,16 @@ window.GS = window.GS || {};
     const rr = C.stat.reach * (any ? 1.6 : 1); ring.visible = hand.down && !hand.wall && hand.g.z > .3; if (hand.down) { ring.position.set(hand.g.x, .5, hand.g.z); const s = ring.scale.x + (rr - ring.scale.x) * Math.min(1, dt * 14); ring.scale.set(s, 1, s); ring.children[0].material.color.set(hand.kind >= 0 && !any ? GS.GEMS[hand.kind].c[0] : 0xfff3cf); ring.children[0].material.opacity = held.length >= C.stat.hand * (any ? 2 : 1) ? .25 + .25 * Math.sin(t * 12) : .6; } else ring.scale.set(.4, 1, .4);
     const P = sparks.geometry.attributes.position.array, K = sparks.geometry.attributes.color.array; sp.forEach((p, i) => { p.t += dt; const k = p.t / p.d; if (k >= 1) { P[i * 3 + 1] = -99; return; } p.v.y -= 1.2 * dt; p.p.addScaledVector(p.v, dt); P[i * 3] = p.p.x; P[i * 3 + 1] = p.p.y; P[i * 3 + 2] = p.p.z; const a = Math.sin(Math.PI * Math.min(1, k * 1.6 + .15)) ** 1 * p.s * .8; K[i * 3] = p.c.r * a; K[i * 3 + 1] = p.c.g * a; K[i * 3 + 2] = p.c.b * a; });
     sparks.geometry.attributes.position.needsUpdate = sparks.geometry.attributes.color.needsUpdate = true;
-    GS.Shop?.update(t, dt); calls = 0; post.render(scene, cam, any ? 1 : 0); batch.clearRanges();
+    GS.Shop?.update(t, dt); calls = 0; post.render(scene, cam, any ? 1 : 0);
   }
-  let slow = 0, dpr = 1, post, calls = 0;
+  let slow = 0, seen = 0, dpr = 1, post, calls = 0, acc = 0, level = 0, frames = 0;
+  // 화질 4단계: 느리면 1초 안에 내려간다. 원석이 손을 따라오는 게 먼저다.
+  function quality(q) { level = q; dpr = Math.min([2, 1.25, 1, .7][q], window.devicePixelRatio || 1); post.level(q); if (W) sizeUp(); }
   function frame(now) {
-    requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; const dt = Math.min(.034, Math.max(.001, raw)); if (raw > 1) { bg(raw); }
-    if (GS.Game.paused) return; slow = slow * .96 + raw * .04; if (slow > .027 && dpr > .9 && t > 5 && raw < .3) { dpr = Math.max(.9, dpr * .82); sizeUp(); slow = .016; }
-    step(dt); draw(dt); GS.UI?.frame(dt);
+    requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (raw > 5) bg(raw); if (GS.Game.paused) return;
+    if (raw < 2 && ++frames > 4) { slow += raw; seen++; if (seen >= 40 || slow > .9) { const ms = slow / seen; if (ms > .026 && level < 3) { quality(ms > .07 ? 3 : level + 1); frames = 0; } slow = seen = 0; } }
+    renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = level < 1 || level < 3 && frames % 3 === 0 || frames < 3;
+    const dt = Math.min(.15, Math.max(.001, raw)), n = Math.ceil(dt / .034); for (let i = 0; i < n; i++) step(dt / n); draw(dt); GS.UI?.frame(dt);
   }
   function bg(sec) { // 탭이 가려져 있던 동안: 두더지가 있으면 벌던 속도의 일부
     sec = Math.min(sec, 8 * 3600); if (sec > 20 && C.stat.mole > 0 && GS.S.rate > 0) { const g = C.gain(GS.S.rate * .4 * sec); GS.UI?.toast?.('쉬는 동안 두더지가 +' + GS.fmt(g)); }
@@ -261,9 +274,9 @@ window.GS = window.GS || {};
     get goldGauge() { return gold() ? GS.S.gold / C.stat.gold : goldGauge; }, get goldLeft() { return GS.S.gold; },
     startGold() { if (GS.S.stage < 3 || goldGauge < 1 || gold()) return false; goldGauge = 0; GS.S.gold = C.stat.gold; GS.S.golds++; delivery.done = false; sound('gold'); wave = t; return true; },
     resize,
-    start(cv) {
-      canvas = cv; renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); dpr = Math.min(2, window.devicePixelRatio || 1); renderer.setPixelRatio(dpr); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      post = new GS.Post(renderer); scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(35, 1, 2, 90); cam.position.set(0, 14, 23); cam.lookAt(0, 2.45, -1); fx = document.getElementById('fx') || canvas.parentElement.appendChild(Object.assign(document.createElement('div'), { id: 'fx' }));
+    async start(cv, tell = () => {}) {
+      canvas = cv; renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); renderer.debug.checkShaderErrors = false; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      post = new GS.Post(renderer); { const g = renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'), n = x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; quality(/swiftshader|basic render|llvmpipe|software/i.test(n) ? 3 : matchMedia('(pointer: coarse)').matches ? 1 : 0); } scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(35, 1, 2, 90); cam.position.set(0, 14, 23); cam.lookAt(0, 2.45, -1); fx = document.getElementById('fx') || canvas.parentElement.appendChild(Object.assign(document.createElement('div'), { id: 'fx' }));
       batch = new GS.Gems.Batch(SLOTS); scene.add(batch.mesh()); bodies = new Float32Array(GS.wasm.memory.buffer, GS.wasm.phys_bodies(), NB * 16); for (let i = NB - 1; i >= 0; i--) free.push(i);
       const bc = document.createElement('canvas'); bc.width = bc.height = 64; const x = bc.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, 'rgba(8,2,6,.75)'); g.addColorStop(.55, 'rgba(8,2,6,.35)'); g.addColorStop(1, 'rgba(8,2,6,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
       const pg = new THREE.PlaneGeometry(1, 1); pg.rotateX(-Math.PI / 2); blobs = new THREE.InstancedMesh(pg, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(bc), transparent: true, depthWrite: false, toneMapped: false }), NB); blobs.frustumCulled = false; scene.add(blobs);
@@ -276,8 +289,11 @@ window.GS = window.GS || {};
       GS.on('stage', d => { if (GS.S.stage !== stage) { rebuild(); if (!d.quiet) { sound('expand'); wave = t; } GS.Audio?.setAmbience?.(GS.S.stage, true); } if (d.quiet) { clearAll(); } });
       GS.on('load', () => { clearAll(); if (GS.S.stage !== stage) rebuild(); fillShelves(); });
       GS.on('buy', d => { if (d.id === 'shelf') cells.forEach(settle); sound('buy'); }); GS.on('orderDone', () => sound('orderDone')); GS.on('order', o => o && sound('order')); GS.on('ach', () => sound('ach'));
-      resize(); fillShelves(); truckT = 1; last = performance.now(); requestAnimationFrame(frame);
+      resize(); fillShelves(); truckT = 1; tell(.55); await new Promise(r => setTimeout(r, 30));
+      post.warm = true; renderer.setRenderTarget(post.main); await Promise.race([renderer.compileAsync(scene, cam).catch(() => {}), new Promise(r => setTimeout(r, 20000))]); renderer.setRenderTarget(null); tell(.95);
+      last = performance.now(); requestAnimationFrame(now => { frame(now); tell(1); });
     },
+    get level() { return level; },
     _dbg: { get gems() { return gems; }, get pile() { return pile; }, get cells() { return cells; }, get geodes() { return geodes; }, get cam() { return cam; }, get info() { return renderer.info.render; }, step, addGeode, set gauge(v) { goldGauge = v; }, set truck(v) { truckT = v; } },
   };
   function clearAll() { [...gems].forEach(kill); fly = []; held = []; leaving.forEach(l => l.half && scene.remove(l.half)); leaving = []; geodes.forEach(g => { unbody(g); scene.remove(g.m); }); geodes = []; moles = []; cells.forEach(c => { c.items = []; c.inflight = 0; }); crate = null; GS.Shop?.setCrate(0, 40, 0, 0, false); delivery = { n: 0, value: 0, done: true }; truckT = 1; hand.down = false; }

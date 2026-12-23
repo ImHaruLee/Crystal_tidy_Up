@@ -238,7 +238,7 @@ function totalSorted() { let n = 0; const s = S().sorted || {}; for (const k in 
 function currentHint(now) {
   if (customHint && now < customUntil) return customHint;
   const s = S(), c = core();
-  if (!(s.stage > 0 || s.runs > 0) && totalSorted() < 8) return '원석을 누른 채 쓸어 담고, 놓으면 선반으로 날아가요';
+  if (!(s.stage > 0 || s.runs > 0) && totalSorted() < 8) return '원석을 누른 채 쓸어 담고, 선반으로 끌어다 놓아요';
   if (!earDone) {
     if (!earSince) earSince = now;
     if (now - earSince < 7) return '이어폰을 끼면 원석 소리가 더 좋아요';
@@ -810,7 +810,7 @@ function openMenu() {
   openModal({ title: '가게 안내', build(body) {
     const dl = el('dl', 'facts');
     fact(dl, '담기', '원석을 누른 채 같은 종류를 쓸어 담아요');
-    fact(dl, '정리', '손을 놓으면 그 원석 칸으로 날아가요');
+    fact(dl, '정리', '선반에 끌어다 놓으면 자기 칸에 줄 맞춰 들어가요');
     fact(dl, '완판', '한 칸이 가득 차면 통째로 팔리고 보너스를 받아요');
     fact(dl, '말끔', '탁자를 다 비우면 보너스가 있어요');
     const go = btn('big-btn', '가게로 돌아가기'); go.dataset.focus = '1'; go.addEventListener('click', closeModal);

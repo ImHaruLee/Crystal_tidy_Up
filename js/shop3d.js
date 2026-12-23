@@ -1283,7 +1283,7 @@
     S.fontHooked = true;
     const text = (GS.GEMS || []).map((g) => g.name).join('') + '원석상회0123456789/';
     // explicit load: Korean subsets of web fonts are only fetched when asked for
-    document.fonts.load('64px Jua', text).catch(() => {}).then(() => document.fonts.ready).then(redrawText);
+    Promise.resolve(window.fontCss).then(() => document.fonts.load('64px Jua', text)).catch(() => {}).then(() => document.fonts.ready).then(redrawText);
   }
 
   // ---------------------------------------------------------------- delivery crate

@@ -323,3 +323,9 @@ svg { display: block; }
 }
 .facts sub, .facts sup { font-size: 13px; line-height: 0; }
 .facts dd.formula { font-size: 17px; }
+
+#loading { position: absolute; inset: 0; z-index: 3; display: grid; place-content: center; justify-items: center; gap: 14px; background: #3d0b20; color: var(--rose-l); transition: opacity .5s; }
+#loading p { margin: 0; font: 22px var(--disp); }
+#loading b { width: 180px; height: 8px; border-radius: 6px; background: rgba(255,255,255,.18); overflow: hidden; }
+#loading i { display: block; height: 100%; background: #0fa89d; transform-origin: left; transform: scaleX(.12); transition: transform .4s; }
+#loading.done { opacity: 0; pointer-events: none; }
