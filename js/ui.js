@@ -547,7 +547,7 @@ function buildStrip() {
 function updateStrip() {
   const info = nextInfo();
   if (info) {
-    setText(strip.name, info.ok ? '이제 ' + info.st.name + '로 넓힐 수 있어요' : '다음: ' + info.st.name);
+    setText(strip.name, info.ok ? '가게 확장 가능 · ' + info.st.name : '다음: ' + info.st.name);
     setText(strip.val, info.ok ? '' : '선반 ' + Math.min(info.haveFulls, info.fulls) + '/' + info.fulls);
     setScale(strip.a, info.cost ? S().money / info.cost : 1);
     setScale(strip.c, info.fulls ? info.haveFulls / info.fulls : 1);

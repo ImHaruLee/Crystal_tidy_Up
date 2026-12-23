@@ -20,7 +20,7 @@ window.GS = window.GS || {};
       fA = texelFetch(data, ivec2(2,s),0); fB = texelFetch(data, ivec2(3,s),0); fC = texelFetch(data, ivec2(4,s),0);
       fD = texelFetch(data, ivec2(5,s),0); fE = texelFetch(data, ivec2(6,s),0); fF = texelFetch(data, ivec2(7,s),0); fQ = q;
       // 같은 인스턴스 버퍼를 쓰고, 이번 차례에 필요 없는 결정은 정점 단계에서 제외한다.
-      if(glassPass != 0 && (glassPass == 2) != (fA.w < .5 && fC.z > 0.)){
+      if(glassPass != 0 && (glassPass == 2) != (fA.w < 4.5 && fC.z > 0.)){
         gl_Position=vec4(2.,2.,2.,1.); return;
       }
       int tpl = int(fF.w + .5), form = tpl / 8;
@@ -41,9 +41,16 @@ window.GS = window.GS || {};
     uniform vec2 pixels;
     vec3 finishStone(vec3 base, vec3 N, vec3 V, float nv) {
       if(vM > .5) return base; // 결정 밑의 모암은 그대로 거칠게 둔다.
+      // 거친 금속은 창문 모양과 섬광 대신 넓고 부드러운 명암만 남긴다.
+      if(fA.w == 3. && fC.y > 0.) {
+        float diffuse = clamp(dot(N,L)*.5+.5,0.,1.);
+        float broad = pow(max(0.,dot(N,normalize(L+V))),9.);
+        vec3 iron = mix(fE.rgb, fA.rgb, .14 + .86*diffuse) + fD.rgb * broad*.38;
+        return mix(base, iron, fC.y);
+      }
       vec3 R = reflect(-V,N);
       float polish = finishInfo.y, rim = pow(1.-nv, 4.);
-      float clear = fA.w < .5 ? fC.z : 0.;
+      float clear = fA.w < 4.5 ? fC.z : 0.;
       if(clear > 0.) {
         // 실제 장면의 색을 표면 법선 방향으로 굴절시킨다. 도감은 밝은 촬영대에서 본다.
         vec3 ray = refract(-V,N,.65);
@@ -58,7 +65,7 @@ window.GS = window.GS || {};
         vec3 tint = exp(-depth * (1. - sqrt(clamp(fA.rgb,0.,1.))) * 1.55);
         float clarity = clamp(clear * (.57 + .54*fB.x - .18*fB.y), 0., .86);
         base = mix(base, light*tint + fD.rgb*.05, clarity * (1.-.85*rim));
-        base += fD.rgb * (.12 + .32*rim) * clear * (1.-nv);
+        base += fD.rgb * (.08 + .11*rim) * clear * (1.-nv);
       }
       // 창살 두 줄이 비치는 큰 창과 작은 황동등. 시점에 따라 반사 위치가 바뀐다.
       vec2 pane = vec2(dot(R,vec3(.80,0.,.60)),dot(R,vec3(.30,.866,-.40)));
@@ -71,7 +78,9 @@ window.GS = window.GS || {};
       vec3 reflections = vec3(1.,.976,.90)*windowLight + vec3(1.,.83,.59)*pow(spot,95.)*1.65;
       float sparkle = pow(max(0.,cos(time*2.15 + fD.w*105.)),18.);
       base += (reflections + key*spec*(1.+2.6*sparkle)) * polish * (.66 + fresnel);
-      return base + sky*rim*(.08 + .35*polish);
+      // 윤곽 전체에 흰 띠가 생기지 않도록 원석색을 섞고 점광원은 유지한다.
+      vec3 edgeLight = mix(fA.rgb, sky, .35);
+      return base + edgeLight*rim*(.035 + .12*polish);
     }
   `;
 
@@ -120,7 +129,7 @@ window.GS = window.GS || {};
       mid=fA.rgb; lite=fD.rgb; deep=fE.rgb; col2=fF.rgb; float clar=fB.x; inc=fB.y; freq=fB.z; ph=fB.w; float needle=pat==7?.75:fC.y, sheen=fC.z, glow=fC.w, seed=fD.w;
       vec3 N=normalize(vN), V=normalize(vVo), wN=normalize(vWN), wV=normalize(cameraPosition-vW); if(dot(N,V)<0.) N=normalize(N-V*dot(N,V)*1.02);
       sd=vec3(seed*37.1,seed*91.7,seed*53.3); vec3 p=vP, c; float nv=clamp(dot(N,V),0.,1.), ndl=dot(wN,L), nl=max(ndl,0.), wrap=clamp(ndl*.5+.5,0.,1.);
-      vec3 R=reflect(-wV,wN), H=normalize(L+wV); float nh=max(dot(wN,H),0.), fr=pow(1.-nv,5.); vec3 amb=mix(ground,sky,wN.y*.5+.5);
+      vec3 R=reflect(-wV,wN), H=normalize(L+wV); float nh=max(dot(wN,H),0.), fr=.68*pow(1.-nv,5.); vec3 amb=mix(ground,sky,wN.y*.5+.5);
       vec3 Lo=rot(vec4(-fQ.xyz,fQ.w),L);
 
       // 무늬와 되비침은 여기서 한 번씩만 부른다: 부를 때마다 셰이더 준비 시간이 그만큼 늘어난다
@@ -185,7 +194,7 @@ window.GS = window.GS || {};
     ${FINISH}
     void main(){ vec3 N=normalize(vWN), V=normalize(cameraPosition-vW); float d=dot(N,L), w=clamp(d*.5+.5,0.,1.), nv=clamp(dot(N,V),0.,1.), nh=max(dot(N,normalize(L+V)),0.), glow=fC.w;
       vec3 b=mix(mix(fE.rgb,fA.rgb,smoothstep(.05,.6,w)),fD.rgb,smoothstep(.5,1.,w)*.55); if(vM>.5) b=vec3(.42,.35,.30);
-      vec3 c=b*(mix(ground,sky,N.y*.5+.5)*.6+key*w*.75); if(vM<.5) c+=sky*pow(1.-nv,4.)*.35+key*(pow(nh,60.)*.8+pow(nh,12.)*.08);
+      vec3 c=b*(mix(ground,sky,N.y*.5+.5)*.6+key*w*.75); if(vM<.5) c+=mix(fA.rgb,sky,.35)*pow(1.-nv,4.)*.13+key*(pow(nh,60.)*.8+pow(nh,12.)*.08);
       c=finishStone(c,N,V,nv);
       c*=mix(.46,1.,smoothstep(-.05,1.2,vW.y-floorY)); c+=(fD.rgb*.30+.05)*max(glow,0.)*.7; c=mix(c,c*.42,clamp(-glow,0.,1.)); if(fE.w>.5) c+=vec3(.25,.22,.15);
       if(screen>.5) c=pow(clamp(c,0.,1.),vec3(1./2.2)); o=vec4(c,1.); }`;
@@ -209,10 +218,12 @@ window.GS = window.GS || {};
 
   // 투과율은 연출용 상대값. 같은 유리질이라도 흑요석은 배경이 비치지 않는다.
   const transmission = {
+    selenite: .16, blue_chalcedony: .20, calcite_honey: .39,
     obsidian: 0, clear_quartz: 1, herkimer: 1, aquamarine: .94, japan_twin: .93,
     smoky_quartz: .64, amethyst: .72, citrine: .81, fluorite: .84, rutilated_quartz: .66,
     phantom_quartz: .68, ruby: .52, almandine: .40, cavansite: .22, vanadinite: .28,
   };
+  const clarityOf = gem => transmission[gem.id] ?? (gem.mat === 0 ? .76 : 0);
   let rich = false;
   class Batch {
     constructor(slots) {
@@ -234,16 +245,19 @@ window.GS = window.GS || {};
     write(slot, kind, seed, detail, shiny) {
       const form = shape(kind, seed), tpl = tplOf(form, seed); if (this.single) carve(this.shapes, 0, form, tplSeed(tpl), detail, this.maxv);
       const t = traits(kind, seed), D = this.data, o = slot * TEX * 4, [li, mi, de, c2] = palette(kind, t), G = GS.GEMS[kind], ph = GS.formId(G.id, seed) === 40;
-      // 재질 0은 섬광용 채널을 투과율에 쓴다. 텍스처 폭은 그대로 유지한다.
-      const sheen = G.mat === 0 ? (transmission[G.id] ?? .76) : t[12];
-      D.set([0, 0, 0, 0, 0, 0, 0, 1, mi.r, mi.g, mi.b, G.mat, t[3], t[4], t[5], t[6], ph ? 9 : G.pat, G.mat === 0 && G.family === '석영' && t[10] > .55 ? t[10] * .5 : 0, sheen, 0, li.r, li.g, li.b, t[13], de.r, de.g, de.b, shiny ? 1 : 0, ...(ph ? [.93, .95, .97] : [c2.r, c2.g, c2.b]), tpl], o);
+      // 섬광과 오팔(5·6) 외에는 같은 채널에 원석별 투과율을 담는다.
+      const sheen = G.mat >= 5 ? t[12] : clarityOf(G);
+      // 금속의 거칠기와 석영의 침상 내포물은 서로 배타적이라 같은 채널을 쓴다.
+      const detailValue = G.mat === 3 ? (G.roughness ?? 0)
+        : G.mat === 0 && G.family === '석영' && t[10] > .55 ? t[10] * .5 : 0;
+      D.set([0, 0, 0, 0, 0, 0, 0, 1, mi.r, mi.g, mi.b, G.mat, t[3], t[4], t[5], t[6], ph ? 9 : G.pat, detailValue, sheen, 0, li.r, li.g, li.b, t[13], de.r, de.g, de.b, shiny ? 1 : 0, ...(ph ? [.93, .95, .97] : [c2.r, c2.g, c2.b]), tpl], o);
       return t;
     }
     add(kind, seed, shiny = false) {
       if (!this.free.length) return null;
       const i = this.free.pop(); this.used[i] = 1; if (i >= this.top) { this.top = i + 1; this.geo.instanceCount = this.top; }
       const t = this.write(i, kind, seed, 0, shiny);
-      const glass = GS.GEMS[kind].mat === 0 && transmission[GS.GEMS[kind].id] !== 0;
+      const glass = clarityOf(GS.GEMS[kind]) > 0;
       if (glass) this.glassCount++;
       return { i, o: i * TEX * 4, size: t[7], glass };
     }

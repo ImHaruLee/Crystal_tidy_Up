@@ -26,12 +26,12 @@ GS.CRYSTALS_B = [
   },
   {
     id: 'hematite', name: '적철석', family: '산화물·금속', tier: 1,
-    habit: 3, mat: 3, pat: 0,
-    c: ['#d4d9e0', '#8d949f', '#4a5059'],
+    habit: 3, mat: 3, pat: 0, roughness: .94,
+    c: ['#85838a', '#47464c', '#292529'],
     en: 'Hematite', formula: 'Fe₂O₃', hardness: 5.5, hardnessText: '5–6',
     crystal: '삼방정계',
     habitText: '묵직한 금속 덩어리로 굳어 있고, 깨진 면에 쇠처럼 반짝이는 광택이 보여요.',
-    color: '철(Fe³⁺)이 빛을 흡수해서 은회색 금속 광택이 나고, 긁으면 붉은 가루가 나와요.',
+    color: '불투명한 흑회색에 은은한 쇳빛이 감돌고, 긁으면 붉은 갈색 가루가 나와요.',
     origin: '영국 컴브리아, 브라질 미나스제라이스',
     meaning: '피를 뜻하는 그리스어 haima에서 이름이 왔다고 전해져, 피와 힘을 잇는 돌로 여겨졌어요.',
     note: '붉은 가루가 나오는 성질 때문에 오래전부터 붉은 안료로 쓰였어요.'

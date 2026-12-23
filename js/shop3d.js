@@ -703,7 +703,7 @@
     const base = C('#d29863');
     scene.background = base;
     if (!backdrop) {
-      backdrop = new T.TextureLoader().load('assets/sunroom.webp', texture => {
+      backdrop = new T.TextureLoader().load('assets/sunroom.webp?v=nap-1', texture => {
         // 로드가 늦더라도 이미 확장한 가게의 배경을 덮지 않는다.
         if (S.stage === 0) scene.background = texture;
       });
@@ -1095,14 +1095,14 @@
     const name = gem ? gem.name : '';
     const count = q.cap > 0 ? `${q.count}/${q.cap}` : '';
     const narrow = w / h < 3.4; // phones: drop the bead, keep the name big
-    let cs = h * (narrow ? 0.34 : 0.42), fs = h * 0.68;
+    let cs = h * (narrow ? 0.34 : 0.48), fs = h * 0.64;
     const dot = h * 0.17;
-    const left = narrow ? 14 : 16 + dot * 2 + 8;
+    const left = narrow ? 14 : 16 + dot * 2 + 16;
     g.font = `700 ${cs}px ${FONT}`;
     let cw = count ? g.measureText(count).width : 0;
     g.font = `700 ${fs}px ${FONT}`;
     const nw = g.measureText(name).width;
-    let avail = w - left - cw - 24;
+    let avail = w - left - cw - 38;
     if (narrow && name.includes(' ') && nw > (w - 24) * 1.2) {
       // two lines; the fill bar carries the count
       const words = name.split(' ');
@@ -1128,7 +1128,7 @@
     }
     g.textBaseline = 'middle'; g.fillStyle = tc; g.textAlign = 'left';
     g.save(); g.translate(left, h * 0.44); g.scale(squeeze, 1); g.font = `700 ${fs}px ${FONT}`; g.fillText(name, 0, 0); g.restore();
-    g.textAlign = 'right'; g.font = `700 ${cs}px ${FONT}`; g.fillText(count, w - 14, h * 0.46);
+    g.textAlign = 'right'; g.font = `700 ${cs}px ${FONT}`; g.fillText(count, w - 20, h * 0.46);
     }
     // fill bar
     const bx = 18, bw = w - 36, by = h * 0.77, bh = h * 0.11;
@@ -1149,7 +1149,7 @@
     for (let i = 0; i < n; i++) {
       const cl = cells[i];
       const pw = Math.min(cl.w + c.gapX * 0.7, cl.w * 1.1, 3.4), ph = LABEL_H + 0.03;
-      const cw = clamp(Math.round(128 * pw / ph), 256, 640);
+      const cw = clamp(Math.round(128 * pw / ph), 256, 1024);
       const cv = canvas(cw, 128);
       const q = { cv, gem: gemOf(cl), count: 0, cap: 0, hot: false, flash: 0 };
       drawPlate(q);
