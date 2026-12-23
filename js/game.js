@@ -15,7 +15,7 @@ window.GS = window.GS || {};
     const a = W / H, k = Math.tan(cam.fov * Math.PI / 360) * a, Wv = Math.min(11, k * 27), hw = clamp(k * 21.4 - .55, 2.6, 7.2), top = 8.55;
     const list = C.unlockedGems(), n = list.length, x0 = -Wv + .35, x1 = Wv - .35, y0 = 1.25, y1 = top;
     let best = null;
-    for (let c = 1; c <= n; c++) { const r = Math.ceil(n / c), cw = Math.min(3.1, (x1 - x0) / c), ch = Math.min(2.9, (y1 - y0) / r), s = Math.min(cw * .92, ch * 1.05) - (c * r - n) * .02; if (!best || s > best.s) best = { c, r, cw, ch, s }; }
+    for (let c = 1; c <= n; c++) { if (W < 560 && n > 10 && c > 4) break; const r = Math.ceil(n / c), cw = Math.min(3.1, (x1 - x0) / c), ch = Math.min(2.9, (y1 - y0) / r), s = Math.min(cw * .92, ch * 1.05) - (c * r - n) * .02; if (!best || s > best.s) best = { c, r, cw, ch, s }; }
     const { c, r, cw, ch } = best, z = -3.4 + 1.25, y00 = y0 + Math.max(0, (y1 - y0 - r * ch) * .45);
     const out = list.map((g, i) => { const row = Math.floor(i / c), inRow = Math.min(c, n - row * c), col = i - row * c;
       return { gem: g.id, tier: g.tier, kind: GS.Gems.kindOf(g.id), x: (col - (inRow - 1) / 2) * cw, y: y00 + (r - 1 - row) * ch + ch / 2 + .21, z, w: cw - .26, h: ch - .66, d: 1.15 }; });
@@ -121,13 +121,19 @@ window.GS = window.GS || {};
   const plane = new THREE.Plane(new V(0, 1, 0), 0), tmp = new V(), tmp2 = new V(), tq = new Q();
   function at(y, out) { plane.constant = -y; return ray.ray.intersectPlane(plane, out); }
   function aim(e) { const r = canvas.getBoundingClientRect(); ptr.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); ray.setFromCamera(ptr, cam); }
+  const WALL = -1.15; // 손이 이보다 뒤로 가면 선반 앞면을 따라 위로 올라간다
+  function reachTo(out) { // 손끝이 가리키는 곳: 작업대 위, 또는 선반 앞
+    if (at(1.75, out) && out.z > WALL) { hand.wall = false; out.z = Math.min(out.z, 6.2); }
+    else { const o = ray.ray.origin, d = ray.ray.direction, k = (WALL - o.z) / d.z; out.set(o.x + d.x * k, clamp(o.y + d.y * k, 1.75, 10.5), WALL + .35); hand.wall = true; }
+    out.x = clamp(out.x, -L.W, L.W); return out;
+  }
   const gold = () => GS.S.gold > 0;
   function nearest(max) { let best = null, bs = 1e9; for (const g of pile) { const d = ray.ray.distanceToPoint(g.p); if (d < max) { const s = d + ray.ray.origin.distanceTo(g.p) * .35; if (s < bs) { bs = s; best = g; } } } return best; }
   function down(e) {
     if (e.button) return; aim(e); try { canvas.setPointerCapture(e.pointerId); } catch {} GS.Audio?.unlock?.();
     for (const g of geodes) if (ray.ray.distanceToPoint(g.p) < 1.0) { hitGeode(g); return; }
     const g = nearest(R0 * .95) || nearest(1.0); hand.down = true; hand.kind = g ? g.kind : -1; hand.any = gold(); over = true;
-    if (at(.5, hand.g)) hand.p.copy(hand.g).setY(1.7); if (g) take(g);
+    at(.5, hand.g); reachTo(hand.p); if (g) take(g);
   }
   function take(g) { pile.delete(g); if (g.body >= 0) { GS.wasm.phys_wake(g.p.x, g.p.z, 1.3); unbody(g); } g.st = 'hand'; g.v.set(0, 0, 0); held.push(g); sound('pick', { n: held.length, pan: pan(g.p.x) }); }
   function up() {
@@ -186,13 +192,13 @@ window.GS = window.GS || {};
     // 쓸어 담기
     if (hand.down) {
       ray.setFromCamera(ptr, cam); const px = hand.g.x, pz = hand.g.z; if (at(.5, tmp)) { tmp.x = clamp(tmp.x, -L.W, L.W); tmp.z = clamp(tmp.z, -2.5, 6.2); hand.g.copy(tmp); }
-      const v = Math.hypot(hand.g.x - px, hand.g.z - pz) / Math.max(dt, .004); hand.p.lerp(tmp.copy(hand.g).setY(1.75), 1 - Math.exp(-22 * dt));
+      const v = Math.hypot(hand.g.x - px, hand.g.z - pz) / Math.max(dt, .004); hand.p.lerp(reachTo(tmp), 1 - Math.exp(-26 * dt));
       const cap = C.stat.hand * (isGold ? 2 : 1), reach = C.stat.reach * (isGold ? 1.6 : 1); hand.any = isGold;
       if (hand.kind < 0 && !isGold) { const g = nearest(.6); if (g) hand.kind = g.kind; }
       hand.tick += dt * (26 + cap * 1.5);
-      if (held.length < cap && hand.tick >= 1) { const c = []; for (const g of pile) if (isGold || g.kind === hand.kind) { const d = Math.hypot(g.p.x - hand.g.x, g.p.z - hand.g.z); if (d < reach) c.push([d, g]); }
+      if (!hand.wall && held.length < cap && hand.tick >= 1) { const c = []; for (const g of pile) if (isGold || g.kind === hand.kind) { const d = Math.hypot(g.p.x - hand.g.x, g.p.z - hand.g.z); if (d < reach) c.push([d, g]); }
         c.sort((a, b) => a[0] - b[0]); for (const [, g] of c) { if (hand.tick < 1 || held.length >= cap) break; hand.tick--; take(g); } } hand.tick = Math.min(hand.tick, 1);
-      if (v > .6) { w.phys_push(hand.g.x, hand.g.z, .95, -Math.min(.012, v * .0014)); if (t - rustleAt > .08 && pile.size > 4) { rustleAt = t; sound('rustle', { v: clamp(v / 14, .1, 1), pan: pan(hand.g.x) }); } }
+      if (v > .6 && !hand.wall) { w.phys_push(hand.g.x, hand.g.z, .95, -Math.min(.012, v * .0014)); if (t - rustleAt > .08 && pile.size > 4) { rustleAt = t; sound('rustle', { v: clamp(v / 14, .1, 1), pan: pan(hand.g.x) }); } }
     }
     held.forEach((g, i) => { const a = i * 2.39996, r = .30 * Math.sqrt(i), y = i % 3 * .2; tmp.set(hand.p.x + Math.cos(a + t) * r, hand.p.y + y + Math.sin(t * 3 + i) * .04, hand.p.z + Math.sin(a + t) * r * .8);
       g.p.lerp(tmp, 1 - Math.exp(-(20 - Math.min(11, i * .15)) * dt)); g.s += (g.base * .92 - g.s) * dt * 8; tq.setFromAxisAngle(tmp2.set(.2, 1, .1).normalize(), dt * 1.4); g.q.premultiply(tq); });
@@ -233,7 +239,7 @@ window.GS = window.GS || {};
       D[o] = g.p.x; D[o + 1] = g.p.y; D[o + 2] = g.p.z; D[o + 3] = g.s; D[o + 4] = g.q.x; D[o + 5] = g.q.y; D[o + 6] = g.q.z; D[o + 7] = g.q.w; D[o + 19] = g.glow; }
     batch.tex.needsUpdate = true; batch.u.time.value = t; batch.u.floorY.value = L.tray.y;
     blobs.count = nb; blobs.instanceMatrix.needsUpdate = true;
-    const rr = C.stat.reach * (any ? 1.6 : 1); ring.visible = hand.down; if (hand.down) { ring.position.set(hand.g.x, .5, hand.g.z); const s = ring.scale.x + (rr - ring.scale.x) * Math.min(1, dt * 14); ring.scale.set(s, 1, s); ring.children[0].material.color.set(hand.kind >= 0 && !any ? GS.GEMS[hand.kind].c[0] : 0xfff3cf); ring.children[0].material.opacity = held.length >= C.stat.hand * (any ? 2 : 1) ? .25 + .25 * Math.sin(t * 12) : .6; } else ring.scale.set(.4, 1, .4);
+    const rr = C.stat.reach * (any ? 1.6 : 1); ring.visible = hand.down && !hand.wall; if (hand.down) { ring.position.set(hand.g.x, .5, hand.g.z); const s = ring.scale.x + (rr - ring.scale.x) * Math.min(1, dt * 14); ring.scale.set(s, 1, s); ring.children[0].material.color.set(hand.kind >= 0 && !any ? GS.GEMS[hand.kind].c[0] : 0xfff3cf); ring.children[0].material.opacity = held.length >= C.stat.hand * (any ? 2 : 1) ? .25 + .25 * Math.sin(t * 12) : .6; } else ring.scale.set(.4, 1, .4);
     const P = sparks.geometry.attributes.position.array, K = sparks.geometry.attributes.color.array; sp.forEach((p, i) => { p.t += dt; const k = p.t / p.d; if (k >= 1) { P[i * 3 + 1] = -99; return; } p.v.y -= 1.2 * dt; p.p.addScaledVector(p.v, dt); P[i * 3] = p.p.x; P[i * 3 + 1] = p.p.y; P[i * 3 + 2] = p.p.z; const a = Math.sin(Math.PI * Math.min(1, k * 1.6 + .15)) ** 1 * p.s * .8; K[i * 3] = p.c.r * a; K[i * 3 + 1] = p.c.g * a; K[i * 3 + 2] = p.c.b * a; });
     sparks.geometry.attributes.position.needsUpdate = sparks.geometry.attributes.color.needsUpdate = true;
     GS.Shop?.update(t, dt); calls = 0; post.render(scene, cam, any ? 1 : 0); batch.clearRanges();

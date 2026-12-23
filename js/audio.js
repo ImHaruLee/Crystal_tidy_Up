@@ -15,6 +15,7 @@
   var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   var MAX_VOICES = 24;          // simultaneous play() calls
   var MIN_GAP = 0.025;          // seconds between starts of the same sound name
+  var LEVEL = {pour:20.77, place:5.66, pick:3.83, rustle:14.76, clear:4.07, full:3.23, sold:2.58, coin:4.57, buy:9.89, deny:2.33, order:2.86, orderDone:4.01, crack:8.32, geode:6.51, gold:3.92, expand:4.97, shiny:4.46, ach:3.52}; // 소리마다 크기 맞춤(배경 소리보다 원석 소리가 또렷하게)
   var AMB_LEVEL = 0.9;          // ambience bus target (bus gain already low)
   var SCALE = [0, 2, 4, 7, 9];  // major pentatonic, semitones
 
@@ -60,9 +61,9 @@
     trim.connect(dest);
 
     var comp = c.createDynamicsCompressor();
-    comp.threshold.value = -20;
+    comp.threshold.value = -12;
     comp.knee.value = 6;
-    comp.ratio.value = 12;
+    comp.ratio.value = 6;
     comp.attack.value = 0.003;
     comp.release.value = 0.25;
     comp.connect(trim);
@@ -78,7 +79,7 @@
     this.master.connect(shelf);
 
     this.ambBus = c.createGain();
-    this.ambBus.gain.value = 0.25;
+    this.ambBus.gain.value = 0.0562;
     this.ambBus.connect(shelf);
 
     var conv = c.createConvolver();
@@ -96,13 +97,13 @@
   }
 
   // one sound event: its output bus, noise buffer and pan offset
-  function Voice(c, ch, opt) {
+  function Voice(c, ch, opt, name) {
     this.c = c;
     this.noise = ch.noise;
     this.canPan = !!c.createStereoPanner;
     this.pan = clamp(+((opt && opt.pan) || 0) || 0, -1, 1);
     this.out = c.createGain();
-    this.out.gain.value = 1;
+    this.out.gain.value = LEVEL[name] || 1;
     this.out.connect(ch.master);
     this.out.connect(ch.send);
     this.n = 0; // live sources; bus is disconnected when this drops to 0
@@ -589,7 +590,7 @@
       if (ends.length >= MAX_VOICES) return;
       lastAt[name] = now;
 
-      var v = new Voice(ctx, chain, opt);
+      var v = new Voice(ctx, chain, opt, name);
       var end = fn(v, now + 0.01, opt || {});
       if (v.n === 0) safeDisc(v.out);
       ends.push(end + 0.05);
@@ -642,12 +643,12 @@
           src.start(0);
         } else if (Array.isArray(name)) {
           name.forEach(function (item) {
-            var v = new Voice(c, ch, item[1]);
+            var v = new Voice(c, ch, item[1], item[0]);
             SOUNDS[item[0]](v, (item[2] || 0) + 0.01, item[1] || {});
           });
         } else {
           if (!SOUNDS[name]) return Promise.resolve(null);
-          var v2 = new Voice(c, ch, opt);
+          var v2 = new Voice(c, ch, opt, name);
           SOUNDS[name](v2, 0.01, opt || {});
         }
         return c.startRendering();
