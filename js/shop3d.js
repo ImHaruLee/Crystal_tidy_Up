@@ -1,4 +1,4 @@
-// 3D shop environment (GS.Shop). Everything procedural: merged geometry + canvas textures.
+// 3D shop environment (GS.Shop). Merged geometry, canvas textures and an illustrated shop backdrop.
 (function () {
   'use strict';
   const GS = (window.GS = window.GS || {});
@@ -17,10 +17,10 @@
 
   // ---------------------------------------------------------------- palettes
   const PAL = [
-    { // 0 evening alley
-      sky: '#4d8a94', ground: '#3a2016', key: '#ffd09a', keyI: 1.9, hemiI: 0.95,
-      lamp: '#ffab55', lampI: 14, wall: '#ffffff', wood: '#a86f3e', wood2: '#7d4e2c', trim: '#c9955a',
-      inner: '#4a2f22', counter: '#646c43', felt: '#242d1c', tray: '#a9723f', metal: '#b79560',
+    { // 0 sunlit shop
+      sky: '#fff8eb', ground: '#b58156', key: '#fff1cd', keyI: 2.15, hemiI: 1.55,
+      lamp: '#ffd690', lampI: 21, wall: '#dcab85', wood: '#d89964', wood2: '#a0613b', trim: '#f6ce80',
+      inner: '#cc905d', counter: '#ac714a', felt: '#777447', tray: '#bf804b', metal: '#e3b158',
       plate: ['#f6e7c6', '#dcc294', '#3a1d14', '#7d4e2c'], glow: '#ffb45c',
     },
     { // 1 small room
@@ -93,19 +93,6 @@
       g.fillStyle = '#e4e4e4'; g.fillRect(0, 0, w, h);
       blotches(g, w, h, r, 90, (r) => (r() < 0.5 ? 'rgba(90,70,60,0.10)' : 'rgba(255,255,255,0.20)'), 60);
       speckle(g, w, h, r, 5000, 0.10, 2);
-    }),
-    brick: () => cached('brick', 512, 512, (g, w, h, r) => {
-      g.fillStyle = '#634d50'; g.fillRect(0, 0, w, h);
-      const bh = h / 10, bw = w / 4;
-      const cols = ['#82524a', '#7b4b46', '#89584c', '#744847', '#7f524a', '#784a47'];
-      for (let j = 0; j < 10; j++) for (let i = -1; i < 5; i++) {
-        const x = i * bw + (j % 2) * bw / 2 + 3, y = j * bh + 3, ci = cols[(((i + 4) % 4) * 3 + j * 5) % cols.length];
-        g.fillStyle = ci; g.beginPath(); g.roundRect(x, y, bw - 6, bh - 6, 5); g.fill();
-        g.fillStyle = 'rgba(255,205,160,0.17)'; g.fillRect(x + 3, y, bw - 12, 3);
-        g.fillStyle = 'rgba(20,5,10,0.30)'; g.fillRect(x + 3, y + bh - 10, bw - 12, 4);
-      }
-      blotches(g, w, h, r, 40, (r) => (r() < 0.6 ? 'rgba(20,10,20,0.22)' : 'rgba(255,200,160,0.10)'), 50);
-      speckle(g, w, h, r, 6000, 0.18, 2);
     }),
     marble: () => cached('marble', 512, 512, (g, w, h, r) => {
       g.fillStyle = '#ece9e6'; g.fillRect(0, 0, w, h);
@@ -249,11 +236,11 @@
     if (shared) return shared;
     const tex = (cv, rep) => { const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; return t; };
     const env = tex(TEX.env()); env.mapping = T.EquirectangularReflectionMapping;
-    shared = { env, wood: tex(TEX.wood(), true), felt: tex(TEX.felt(), true), plaster: tex(TEX.plaster(), true), brick: tex(TEX.brick(), true), marble: tex(TEX.marble(), true) };
+    shared = { env, wood: tex(TEX.wood(), true), felt: tex(TEX.felt(), true), plaster: tex(TEX.plaster(), true), marble: tex(TEX.marble(), true) };
     return shared;
   }
   function makeMaterials(P) {
-    const { env, wood, felt, plaster, brick, marble } = textures();
+    const { env, wood, felt, plaster, marble } = textures();
     const std = (o) => new T.MeshStandardMaterial(Object.assign({ vertexColors: true, metalness: 0 }, o));
     // 반사광: 미리 흐려 둔 밉맵에서 바로 읽는다(three의 PMREM은 준비가 오래 걸린다)
     const shine = (o, k, lod) => { const m = std(o); m.onBeforeCompile = (s) => { s.uniforms.eqMap = { value: env };
@@ -265,7 +252,6 @@
       matte: std({ roughness: 0.85 }),
       felt: std({ map: felt, roughness: 1 }),
       plaster: std({ map: plaster, roughness: 0.95 }),
-      brick: std({ map: brick, roughness: 0.92 }),
       marble: shine({ map: marble, roughness: 0.28 }, '0.35', '2.5'),
       brass: shine({ roughness: 0.32, metalness: 0.78 }, '1.15', '3.0'),
       rock: std({ roughness: 0.75, flatShading: true }),
@@ -410,8 +396,12 @@
 
     buildCubbies(ctx);
     buildTray(ctx);
-    [stall, room, store, mall, palace][stage](ctx);
-    buildCounterProps(ctx);
+    scene.background = null;
+    if (stage === 0) sunroom(ctx, scene);
+    else {
+      [null, room, store, mall, palace][stage](ctx);
+      buildCounterProps(ctx);
+    }
     B.meshes(mats, group);
     buildLabels(ctx);
     buildLights(ctx);
@@ -466,10 +456,11 @@
     const w = cl.w, h = cl.h, zf = cl.z - 0.015, zb = L.wallZ + 0.17, d = zf - zb;
     const base = C(col);
     const front = zf;
-    const key = 'felt';
+    const key = c.stage === 0 ? 'wood' : 'felt';
     // darker toward the back and top, a soft pool of light on the floor
     const ao = (x, y, z) => {
       const dz = clamp((front - z) / d, 0, 1), ty = clamp((y - (cl.y - h / 2)) / h, 0, 1), tx = Math.abs(x - cl.x) / (w / 2);
+      if (c.stage === 0) return (1.25 - .4 * dz) * (1 - .25 * ty ** 4 - .18 * tx ** 4);
       return lerp(1.15, 0.55, dz) * lerp(1.12, 0.62, ty * ty) * lerp(1.08, 0.72, tx * tx * tx);
     };
     const o = (extra) => Object.assign({ c: base, ao, uv: 0.8 }, extra);
@@ -504,55 +495,39 @@
       interior(c, cl, P.inner, depth);
       const w = cl.w, h = cl.h, x = cl.x, y = cl.y;
       const top = y + h / 2, bot = y - h / 2;
-      if (stage === 0) {
-        // fruit crate: corner posts + slats, a little crooked
-        const t = () => C(P.wood).multiplyScalar(0.82 + r() * 0.34);
-        const col = t();
-        const sw = Math.max(0.085, side);
-        for (const s of [-1, 1]) {
-          B.box('wood', x + s * (w / 2 + sw / 2), y, box.z - 0.04, sw, h + 0.06, 0.09, { c: col.clone().multiplyScalar(1.08), cast: true, bevel: 0.025, uv: 0.9 });
-          for (let k = 0; k < 2; k++) B.box('wood', x + s * (w / 2 + 0.03), bot + h * (0.27 + k * 0.48), zc - 0.05, 0.06, h * 0.4, depth - 0.12, { c: t(), cast: true, bevel: 0.015 });
-        }
-        B.box('wood', x, top + 0.055, box.z - 0.03, w + sw * 2 + 0.02, 0.11, 0.1, { c: t(), cast: true, bevel: 0.025, rz: (r() - 0.5) * 0.012, uv: 0.9 });
-        B.box('wood', x, top + 0.04, zc - 0.05, w + 0.1, 0.07, depth - 0.1, { c: t().multiplyScalar(0.8), cast: true });
-        B.box('wood', x, bot - 0.2, box.z - 0.1, w + sw * 2 + 0.01, 0.38, 0.1, { c: t().multiplyScalar(0.82), cast: true, bevel: 0.03, rz: (r() - 0.5) * 0.01 });
-        B.box('wood', x, bot - 0.035, zc, w + 0.08, 0.06, depth, { c: t(), cast: true });
-        for (const s of [-1, 1]) B.add('brass', cyl(0.022, 0.022, 0.03, 6), { m: mat4(x + s * (w / 2 + sw / 2), top + 0.055, box.z + 0.03, Math.PI / 2), c: '#6d625c' });
-      } else {
-        const wc = C(P.wood).multiplyScalar(0.94 + r() * 0.1);
-        const key = stage === 3 ? 'marble' : stage === 4 ? 'matte' : 'wood';
-        // uprights
-        for (const s of [-1, 1]) B.box(key, x + s * (w / 2 + side / 2), y + 0.02, zc - 0.03, side + 0.006, h + 0.12, depth - 0.06, { c: wc, cast: true, bevel: 0.02 });
-        // shelf plank + label rail
-        B.box(key, x, bot - 0.06, zc, w + side * 2, 0.11, depth, { c: wc.clone().multiplyScalar(1.1), cast: true, bevel: 0.03 });
-        B.box(key, x, bot - 0.26, box.z - 0.14, w + side * 2, 0.3, 0.1, { c: C(P.wood2), bevel: 0.02 });
-        B.box(key, x, top + 0.07, zc - 0.04, w + side * 2, 0.14, depth - 0.08, { c: wc.clone().multiplyScalar(0.9), cast: true, bevel: 0.025 });
-        if (stage === 2) {
-          // brass edging round the opening
-          for (const s of [-1, 1]) B.box('brass', x + s * (w / 2 + 0.018), y, box.z - 0.015, 0.036, h, 0.04, { c: P.trim, bevel: 0.012 });
-          B.box('brass', x, top + 0.018, box.z - 0.015, w + 0.07, 0.036, 0.04, { c: P.trim, bevel: 0.012 });
-          for (const s of [-1, 1]) B.add('brass', new T.OctahedronGeometry(0.065), { m: mat4(x + s * (w / 2 + side / 2), top + 0.07, box.z + 0.0, 0, 0, 0, 1, 1, 0.6), c: '#f0c872', flat: true });
-        }
-        if (stage === 3) {
-          archCorners(c, cl, 'marble', '#e9e2d8', 0.55, false);
-          const arc = [];
-          const rx = Math.min(0.55, w * 0.42), ry = Math.min(0.55, h * 0.3);
-          const cu = new T.CurvePath();
-          const v = (a, b) => V3(a, b, box.z - 0.01);
-          cu.add(new T.LineCurve3(v(x - w / 2, bot), v(x - w / 2, top - ry)));
-          cu.add(new T.QuadraticBezierCurve3(v(x - w / 2, top - ry), v(x - w / 2, top), v(x - w / 2 + rx, top)));
-          cu.add(new T.LineCurve3(v(x - w / 2 + rx, top), v(x + w / 2 - rx, top)));
-          cu.add(new T.QuadraticBezierCurve3(v(x + w / 2 - rx, top), v(x + w / 2, top), v(x + w / 2, top - ry)));
-          cu.add(new T.LineCurve3(v(x + w / 2, top - ry), v(x + w / 2, bot)));
-          const tube = new T.TubeGeometry(cu, 40, 0.028, 4, false);
-          B.add('brass', tube, { c: P.trim }); tube.dispose();
-        }
-        if (stage === 4) {
-          archCorners(c, cl, 'matte', '#efe5cf', 0.7, true);
-          for (const s of [-1, 1]) B.box('brass', x + s * (w / 2 + 0.015), y - 0.04, box.z - 0.01, 0.035, h - 0.06, 0.035, { c: P.trim, bevel: 0.012 });
-          B.box('brass', x, bot - 0.02, box.z + 0.005, w + side * 2, 0.03, 0.03, { c: P.trim, bevel: 0.01 });
-          B.add('glow', new T.OctahedronGeometry(0.085), { m: mat4(x, top + 0.075, box.z + 0.01, 0, 0, 0, 0.8, 1.2, 0.5), c: C('#8fe6ff'), ao: faceShade('#6fd4ff'), flat: true });
-        }
+      const wc = C(P.wood).multiplyScalar(0.94 + r() * 0.1);
+      const key = stage === 3 ? 'marble' : stage === 4 ? 'matte' : 'wood';
+      // uprights
+      for (const s of [-1, 1]) B.box(key, x + s * (w / 2 + side / 2), y + 0.02, zc - 0.03, side + 0.006, h + 0.12, depth - 0.06, { c: wc, cast: true, bevel: 0.02 });
+      // shelf plank + label rail
+      B.box(key, x, bot - 0.06, zc, w + side * 2, 0.11, depth, { c: wc.clone().multiplyScalar(1.1), cast: true, bevel: 0.03 });
+      B.box(key, x, bot - 0.26, box.z - 0.14, w + side * 2, 0.3, 0.1, { c: C(P.wood2), bevel: 0.02 });
+      B.box(key, x, top + 0.07, zc - 0.04, w + side * 2, 0.14, depth - 0.08, { c: wc.clone().multiplyScalar(0.9), cast: true, bevel: 0.025 });
+      if (stage === 2) {
+        // brass edging round the opening
+        for (const s of [-1, 1]) B.box('brass', x + s * (w / 2 + 0.018), y, box.z - 0.015, 0.036, h, 0.04, { c: P.trim, bevel: 0.012 });
+        B.box('brass', x, top + 0.018, box.z - 0.015, w + 0.07, 0.036, 0.04, { c: P.trim, bevel: 0.012 });
+        for (const s of [-1, 1]) B.add('brass', new T.OctahedronGeometry(0.065), { m: mat4(x + s * (w / 2 + side / 2), top + 0.07, box.z + 0.0, 0, 0, 0, 1, 1, 0.6), c: '#f0c872', flat: true });
+      }
+      if (stage === 3) {
+        archCorners(c, cl, 'marble', '#e9e2d8', 0.55, false);
+        const arc = [];
+        const rx = Math.min(0.55, w * 0.42), ry = Math.min(0.55, h * 0.3);
+        const cu = new T.CurvePath();
+        const v = (a, b) => V3(a, b, box.z - 0.01);
+        cu.add(new T.LineCurve3(v(x - w / 2, bot), v(x - w / 2, top - ry)));
+        cu.add(new T.QuadraticBezierCurve3(v(x - w / 2, top - ry), v(x - w / 2, top), v(x - w / 2 + rx, top)));
+        cu.add(new T.LineCurve3(v(x - w / 2 + rx, top), v(x + w / 2 - rx, top)));
+        cu.add(new T.QuadraticBezierCurve3(v(x + w / 2 - rx, top), v(x + w / 2, top), v(x + w / 2, top - ry)));
+        cu.add(new T.LineCurve3(v(x + w / 2, top - ry), v(x + w / 2, bot)));
+        const tube = new T.TubeGeometry(cu, 40, 0.028, 4, false);
+        B.add('brass', tube, { c: P.trim }); tube.dispose();
+      }
+      if (stage === 4) {
+        archCorners(c, cl, 'matte', '#efe5cf', 0.7, true);
+        for (const s of [-1, 1]) B.box('brass', x + s * (w / 2 + 0.015), y - 0.04, box.z - 0.01, 0.035, h - 0.06, 0.035, { c: P.trim, bevel: 0.012 });
+        B.box('brass', x, bot - 0.02, box.z + 0.005, w + side * 2, 0.03, 0.03, { c: P.trim, bevel: 0.01 });
+        B.add('glow', new T.OctahedronGeometry(0.085), { m: mat4(x, top + 0.075, box.z + 0.01, 0, 0, 0, 0.8, 1.2, 0.5), c: C('#8fe6ff'), ao: faceShade('#6fd4ff'), flat: true });
       }
     }
     if (!cells.length) return;
@@ -575,26 +550,17 @@
     if (py1 - py0 > 0.1) {
       const hh = py1 - py0;
       const key = stage === 3 ? 'marble' : stage === 4 ? 'matte' : 'wood';
-      if (stage === 0) {
-        // stacked upturned crates
-        const n = Math.max(2, Math.round(w / 2.2)), cw = w / n;
-        for (let i = 0; i < n; i++) for (let k = 0; k < 2; k++) {
-          B.box('wood', box.x0 + cw * (i + 0.5), py0 + hh * (0.26 + k * 0.5), box.z - 0.14, cw - 0.07, hh * 0.44, 0.14, { c: C(P.wood2).multiplyScalar(0.8 + r() * 0.45), cast: true, bevel: 0.03 });
-        }
-        B.box('wood', mid, py0 + hh / 2, L.wallZ + 0.3, w, hh, 0.5, { c: '#3a2418' });
-      } else {
-        B.box(key, mid, py0 + hh / 2, box.z - 0.2, w, hh, 0.24, { c: C(P.wood2), cast: true });
-        const n = Math.max(2, Math.round(w / 2)), cw = w / n;
-        for (let i = 0; i < n; i++) {
-          if (hh > 0.3) {
-            B.box(key, box.x0 + cw * (i + 0.5), py0 + hh / 2, box.z - 0.07, cw - 0.16, hh - 0.14, 0.06, { c: C(P.wood), bevel: 0.025 });
-            B.add('brass', sphere(0.06, 8, 6), { m: mat4(box.x0 + cw * (i + 0.5), py0 + hh / 2, box.z), c: P.metal });
-          }
+      B.box(key, mid, py0 + hh / 2, box.z - 0.2, w, hh, 0.24, { c: C(P.wood2), cast: true });
+      const n = Math.max(2, Math.round(w / 2)), cw = w / n;
+      for (let i = 0; i < n; i++) {
+        if (hh > 0.3) {
+          B.box(key, box.x0 + cw * (i + 0.5), py0 + hh / 2, box.z - 0.07, cw - 0.16, hh - 0.14, 0.06, { c: C(P.wood), bevel: 0.025 });
+          B.add('brass', sphere(0.06, 8, 6), { m: mat4(box.x0 + cw * (i + 0.5), py0 + hh / 2, box.z), c: P.metal });
         }
       }
     }
     // crown / side posts
-    if (stage > 0) {
+    {
       const key = stage === 3 ? 'marble' : stage === 4 ? 'matte' : 'wood';
       for (const s of [-1, 1]) {
         const x = (s < 0 ? box.x0 : box.x1) + s * 0.1;
@@ -608,6 +574,7 @@
       B.box(key, mid, box.y1 + 0.08, box.z - 0.22, w + 0.54, 0.2, 0.5, { c: C(P.wood).multiplyScalar(1.05), cast: true, bevel: 0.06 });
       if (stage >= 2) B.box('brass', mid, box.y1 - 0.0, box.z + 0.03, w + 0.4, 0.04, 0.04, { c: P.trim, bevel: 0.012 });
     }
+    if (stage === 0) return;
     // soft contact shadow of the cabinet on the counter
     B.plane('matte', mid, c.counterY + 0.012, box.z + 0.28, w, 0.7, 1, 4, {
       rx: -Math.PI / 2, c: '#000000',
@@ -653,7 +620,7 @@
     const top = y + rim;
     // velvet lip on the inside, metal trim
     if (stage >= 2) frame(rw * 0.3, rw * 0.22, top - 0.03, 0.07, stage === 3 ? 'marble' : 'brass', stage === 3 ? '#efeae4' : P.metal, 0.2, 0.022);
-    else if (stage === 1) frame(rw * 0.36, rw * 0.16, top - 0.02, 0.045, 'wood', '#f0c48a', 0.2, 0.015);
+    else frame(rw * 0.36, rw * 0.16, top - 0.02, 0.045, 'wood', '#f0c48a', 0.2, 0.015);
     // corner brackets
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
       const cx = x + sx * (hw + rw * 0.5 - 0.02), cz = z + sz * (hd + rw * 0.5 - 0.02);
@@ -729,80 +696,55 @@
     }
     leaf.dispose();
   }
-  function catenary(c, a, b, sag, n, cord, bulbCols, z) {
-    const { B, halos } = c;
-    const pts = [];
-    for (let i = 0; i <= 20; i++) { const t = i / 20; pts.push(V3(lerp(a[0], b[0], t), lerp(a[1], b[1], t) - sag * 4 * t * (1 - t), z)); }
-    const tube = new T.TubeGeometry(new T.CatmullRomCurve3(pts), 24, 0.018, 3, false);
-    B.add('matte', tube, { c: cord }); tube.dispose();
-    for (let i = 0; i < n; i++) {
-      const t = (i + 0.5) / n;
-      const x = lerp(a[0], b[0], t), y = lerp(a[1], b[1], t) - sag * 4 * t * (1 - t) - 0.14;
-      const col = bulbCols[i % bulbCols.length];
-      B.add('glow', sphere(0.075, 8, 6), { m: mat4(x, y, z, 0, 0, 0, 1, 1.25, 1), c: col });
-      B.add('matte', cyl(0.045, 0.045, 0.08, 6), { m: mat4(x, y + 0.12, z), c: cord });
-      halos.push({ x, y, z: z + 0.12, c: col, a: 0.55, s: 0.85, tw: 0.15 });
+  // 창가의 벽과 작업대만 배경으로 두고, 책장과 원석은 실제 3D 좌표를 사용한다.
+  let backdrop;
+  function sunroom(c, scene) {
+    const { B, L, box, P, cells, group } = c;
+    const base = C('#d29863');
+    scene.background = base;
+    if (!backdrop) {
+      backdrop = new T.TextureLoader().load('assets/sunroom.webp', texture => {
+        // 로드가 늦더라도 이미 확장한 가게의 배경을 덮지 않는다.
+        if (S.stage === 0) scene.background = texture;
+      });
+      backdrop.colorSpace = T.SRGBColorSpace;
     }
-  }
+    if (backdrop.image) scene.background = backdrop;
+    const crop = clamp(L.aspect / 1.48, .65, 1);
+    backdrop.repeat.x = crop;
+    backdrop.offset.x = (1 - crop) / 2;
 
-  // ---------------------------------------------------------------- stage 0 : alley stall
-  function stall(c) {
-    const { B, L, P, box, r } = c;
-    wallPlane(c, 'brick', P.wall, 0.27, (o, x, y) => {
-      const k = clamp((y - box.y1 + 1) / 4, 0, 1); // cool dusk higher up
-      o.r *= 1 - 0.45 * k; o.g *= 1 - 0.18 * k; o.b *= 1 + 0.05 * k;
-    });
-    // folding table: cloth over the counter
-    counterTop(c, 'felt', P.counter, (x, z) => {
-      const a = Math.floor(x / 0.62 + 100) % 2, b = Math.floor(z / 0.62 + 100) % 2;
-      return a + b ? C(P.counter).lerp(C('#e6d3ac'), (a + b) * 0.13) : null;
-    });
-    // striped awning above the cubbies, scalloped valance
-    const ay = box.y1 + 0.85;
-    const aw = Math.max(box.x1 - box.x0 + 1.4, L.W * 2 + 1.2);
-    const n = Math.max(7, Math.round(aw / 0.75)), sw = aw / n;
-    for (let i = 0; i < n; i++) {
-      const x = -aw / 2 + sw * (i + 0.5);
-      const col = i % 2 ? '#f3dfb5' : '#90974d';
-      B.box('matte', x, ay + 0.5, L.wallZ + 0.52, sw + 0.004, 0.08, 1.35, { c: col, rx: 0.62, cast: true, bevel: 0.01 });
-      const s = new T.Shape();
-      s.moveTo(-sw / 2, 0.22); s.lineTo(sw / 2, 0.22); s.lineTo(sw / 2, 0);
-      s.absarc(0, 0, sw / 2, 0, Math.PI, true); s.lineTo(-sw / 2, 0.22);
-      const g = new T.ExtrudeGeometry(s, { depth: 0.04, bevelEnabled: false, curveSegments: 8 });
-      B.add('matte', g, { m: mat4(x, ay + 0.04, L.wallZ + 1.06, 0, 0, 0, 1, 0.8, 1), c: col, cast: true }); g.dispose();
+    const span = box.x1 - box.x0, z = box.z;
+    // 아치형 모서리, 황동 선과 돌출된 목재 몰딩
+    for (const cell of cells) {
+      if (cell.y > (box.y0 + box.y1) / 2) archCorners(c, cell, 'wood', P.wood, .86, false);
+      const y = cell.y - cell.h / 2;
+      B.box('wood', cell.x, y - .22, z - .05, cell.w + c.gapX, .43, .21, { c: P.wood, bevel: .045 });
+      B.box('brass', cell.x, y - .04, z + .065, cell.w + c.gapX, .034, .03, { c: P.trim });
     }
-    B.add('wood', cyl(0.06, 0.06, aw + 0.3, 8), { m: mat4(0, ay + 0.24, L.wallZ + 1.09, 0, 0, Math.PI / 2), c: '#5a3822' });
-    // string bulbs
-    const by = box.y1 + 0.82;
-    const cols = ['#ffd27a', '#ffb35c', '#ffe3a8'];
-    const half = Math.min(L.W, Math.max(box.x1, 3) + 1.6);
-    catenary(c, [-half, by], [0, by - 0.04], 0.28, 5, '#1d1718', cols, box.z + 0.1);
-    catenary(c, [0, by - 0.04], [half, by - 0.1], 0.28, 5, '#1d1718', cols, box.z + 0.1);
-    // side lanterns & posts
-    const ly = Math.min(box.y1 - 0.7, L.H * 0.66);
-    for (const s of [-1, 1]) {
-      if (margin(c, s) < 0.55) continue;
-      const x = (s < 0 ? box.x0 : box.x1) + s * Math.min(margin(c, s) * 0.55, 1.3);
-      lantern(c, x, ly, L.wallZ + 0.55, '#ffbc66', '#3a2a24');
-      if (margin(c, s) > 2.2) {
-        // chalk board on one side, stacked crates on the other
-        const bx = (s < 0 ? box.x0 : box.x1) + s * (margin(c, s) * 0.55);
-        if (s > 0) {
-          for (let k = 0; k < 3; k++) {
-            const y = c.counterY + 0.4 + k * 0.78, ox = k === 2 ? 0.25 : r() * 0.1;
-            for (let j = 0; j < 3; j++) B.box('wood', bx + ox, y - 0.24 + j * 0.24, L.wallZ + 0.9, 1.35, 0.19, 0.12, { c: C(P.wood).multiplyScalar(0.65 + r() * 0.3), cast: true });
-            for (const q of [-1, 1]) B.box('wood', bx + ox + q * 0.62, y, L.wallZ + 0.94, 0.13, 0.74, 0.12, { c: P.wood2, cast: true });
-            B.box('wood', bx + ox, y, L.wallZ + 0.42, 1.3, 0.72, 0.8, { c: '#2c1c14' });
-          }
-        } else {
-          for (let j = 0; j < 3; j++) B.box('wood', bx + 0.1, c.counterY + 0.1 + j * 0.22, L.wallZ + 0.9, 1.2, 0.18, 0.12, { c: C(P.wood).multiplyScalar(0.6 + r() * 0.3), cast: true });
-          B.box('wood', bx, ly - 1.75, L.wallZ + 0.16, 1.5, 1.2, 0.1, { c: P.wood, cast: true });
-          B.box('matte', bx, ly - 1.75, L.wallZ + 0.22, 1.28, 0.98, 0.04, { c: '#24403c' });
-          for (let k = 0; k < 4; k++) B.box('matte', bx - 0.12 + (r() - 0.5) * 0.15, ly - 1.45 - k * 0.2, L.wallZ + 0.25, 0.5 + r() * 0.4, 0.035, 0.01, { c: '#8fa7a0', bevel: 0.005 });
-        }
+    B.box('wood', 0, box.y1 + .23, z - .2, span + .82, .16, .72, { c: P.wood2, bevel: .05 });
+    B.box('brass', 0, box.y1 + .2, z + .16, span + .7, .03, .04, { c: P.trim });
+    B.box('wood', 0, -.24, z, span + .58, .34, .54, { c: P.wood2, bevel: .06 });
+    for (const side of [-1, 1]) {
+      B.box('brass', side * (span / 2 + .1), box.y1 / 2, z, .045, box.y1, .06, { c: P.metal });
+    }
+    // 책장과 트레이가 놓인 곳에만 부드러운 접지 그림자를 더한다.
+    const shadow = (width, depth, center) => {
+      const plane = new T.PlaneGeometry(width + 1.2, depth + 1.2, 32, 12);
+      const pts = plane.attributes.position, rgba = [];
+      for (let i = 0; i < pts.count; i++) {
+        const dx = Math.max(0, Math.abs(pts.getX(i)) - width / 2);
+        const dy = Math.max(0, Math.abs(pts.getY(i)) - depth / 2);
+        rgba.push(.07, .025, .009, .66 * Math.exp(-13 * (dx * dx + dy * dy)));
       }
-    }
-    c.lamps = [[-L.W * 0.55, box.y1 + 0.2, box.z + 1.6], [L.W * 0.7, L.H * 0.35, 2.2]];
+      plane.setAttribute('color', new T.Float32BufferAttribute(rgba, 4));
+      const mesh = new T.Mesh(plane, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }));
+      mesh.position.set(0, -.32, center); mesh.rotation.x = -Math.PI / 2;
+      group.add(mesh);
+    };
+    shadow(span + .4, .7, z);
+    shadow(2 * L.tray.hw + .42, 2 * L.tray.hd + .5, L.tray.z);
+    c.lamps = [[box.x0, box.y1 - 1, z + 2.6, '#fff2ce'], [box.x1, 4, z + 2]];
   }
 
   // ---------------------------------------------------------------- stage 1 : small room
@@ -1108,7 +1050,7 @@
       const y = c.counterY;
       if (s < 0) {
         // balance scale
-        const z = t.z - 0.9, m = stage === 0 ? '#9c8660' : P.metal;
+        const z = t.z - 0.9, m = P.metal;
         B.add('wood', cyl(0.42, 0.48, 0.14, 16), { m: mat4(x, y + 0.07, z), c: stage >= 3 ? '#e8ded0' : P.wood2, cast: true });
         B.add('brass', lathe([[0.001, 0], [0.12, 0], [0.05, 0.12], [0.04, 0.9], [0.07, 0.96], [0.001, 1.02]], 10), { m: mat4(x, y + 0.14, z), c: m, cast: true });
         B.box('brass', x, y + 1.02, z, 1.1, 0.05, 0.05, { c: m, rz: 0.08, cast: true });
@@ -1206,7 +1148,7 @@
     if (!n) return;
     for (let i = 0; i < n; i++) {
       const cl = cells[i];
-      const pw = Math.min(cl.w + c.gapX * 0.7, cl.w * 1.1), ph = LABEL_H + 0.03;
+      const pw = Math.min(cl.w + c.gapX * 0.7, cl.w * 1.1, 3.4), ph = LABEL_H + 0.03;
       const cw = clamp(Math.round(128 * pw / ph), 256, 640);
       const cv = canvas(cw, 128);
       const q = { cv, gem: gemOf(cl), count: 0, cap: 0, hot: false, flash: 0 };

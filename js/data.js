@@ -12,8 +12,8 @@ GS.CODEX = GS.GEM;
 
 // cost/fulls = 이 단계로 확장하는 데 필요한 돈과 "가득 채운 선반" 수(현재 단계에서 센 값)
 GS.STAGES = [
-  { id: 'stall',  name: '골목 좌판',     cost: 0,      fulls: 0,  mult: 1,  unlock: '원석을 쓸어 담아 선반에 올려요', line: '접이식 탁자 하나와 원석 한 자루.' },
-  { id: 'room',   name: '작은 원석방',   cost: 2500,    fulls: 14,  mult: 1.5,  unlock: '두더지 직원과 단골 주문',     line: '드디어 지붕이 생겼어요.' },
+  { id: 'stall',  name: '창가 원석점',     cost: 0,      fulls: 0,  mult: 1,  unlock: '원석을 쓸어 담아 선반에 올려요', line: '햇살이 비치는 나무 선반과 원석 한 상자.' },
+  { id: 'room',   name: '작은 원석방',   cost: 2500,    fulls: 14,  mult: 1.5,  unlock: '두더지 직원과 단골 주문',     line: '단골을 맞을 넓은 방이 생겼어요.' },
   { id: 'store',  name: '원석 상회',     cost: 4e5,  fulls: 32, mult: 2,  unlock: '두드려 깨는 지오드',           line: '간판에 불이 들어왔어요.' },
   { id: 'mall',   name: '원석 백화점',   cost: 6e7,  fulls: 55, mult: 3,  unlock: '원석 비가 내리는 골든타임',     line: '대리석 바닥에 원석이 비쳐요.' },
   { id: 'palace', name: '원석 궁전',     cost: 8e9,  fulls: 80, mult: 4,  unlock: '새 광맥 계약',                line: '세상의 빛이 다 모였어요.' },

@@ -16,16 +16,20 @@ window.GS = window.GS || {};
     const list = C.unlockedGems(), n = list.length, x0 = -Wv + .35, x1 = Wv - .35, y0 = 1.25, y1 = top;
     let best = null;
     for (let c = 1; c <= n; c++) { if (W < 560 && n > 10 && c > 4) break; const r = Math.ceil(n / c), cw = Math.min(3.1, (x1 - x0) / c), ch = Math.min(2.9, (y1 - y0) / r), s = Math.min(cw * .92, ch * 1.05) - (c * r - n) * .02; if (!best || s > best.s) best = { c, r, cw, ch, s }; }
+    // 창가 원석점은 두 단짜리 책장. 넓은 화면에서도 네 칸이 작아지지 않게 한다.
+    if (GS.S.stage === 0 && n === 4) {
+      best = { c: 2, r: 2, cw: Math.min(10.5, k * 16, Wv - .4), ch: 3.38 };
+    }
     const { c, r, cw, ch } = best, z = -3.4 + 1.25, y00 = y0 + Math.max(0, (y1 - y0 - r * ch) * .45);
     const out = list.map((g, i) => { const row = Math.floor(i / c), inRow = Math.min(c, n - row * c), col = i - row * c;
       return { gem: g.id, tier: g.tier, kind: GS.Gems.kindOf(g.id), x: (col - (inRow - 1) / 2) * cw, y: y00 + (r - 1 - row) * ch + ch / 2 + .21, z, w: cw - .26, h: ch - .66, d: 1.15 }; });
-    return { key: `${W}x${H}:${GS.S.stage}`, W: Wv, H: top + .5, wallZ: -3.4, floorY: 0, tray: { x: 0, y: 0, z: 3.2, hw, hd: 2.55, rim: .7 }, cells: out };
+    return { key: `${W}x${H}:${GS.S.stage}`, aspect: a, W: Wv, H: top + .5, wallZ: -3.4, floorY: 0, tray: { x: 0, y: 0, z: 3.2, hw, hd: 2.55, rim: .7 }, cells: out };
   }
   // 칸 안의 i번째 자리: 계단식 진열대처럼 앞줄부터 가지런히
   function slotAt(c, i, cap) {
     const rows = cap <= 10 ? 2 : cap <= 18 ? 3 : 4, cols = Math.ceil(cap / rows), row = Math.floor(i / cols), col = i % cols, inRow = Math.min(cols, cap - row * cols);
     const r = Math.min(c.w * .94 / cols / 1.72, c.h / (1.05 + rows * .95)), py = (c.h - r * 2.1) / Math.max(1, rows - 1);
-    return { x: c.x + (col - (inRow - 1) / 2) * (c.w * .94 / cols), y: c.y - c.h / 2 + r * 1.02 + row * Math.min(py, r * 1.75), z: c.z - .18 - row * .24, s: Math.min(r * 1.18, R0) };
+    return { x: c.x + (col - (inRow - 1) / 2) * (c.w * .94 / cols), y: c.y - c.h / 2 + r * 1.02 + row * Math.min(py, r * 1.75), z: c.z - .18 - row * .24, s: Math.min(r * 1.18, GS.S.stage === 0 ? .59 : R0) };
   }
   const POSES = {}, TILT = { 6: .3, 9: .55, 13: .5, 16: .6, 18: .45, 20: .75, 21: .3, 23: .8, 25: -.12, 24: .4 }; // 모양마다 똑같이 정돈된 자세
   const pose = g => { const h = g.shape ??= GS.Gems.shape(g.kind, g.seed); return POSES[h] ||= new Q().setFromEuler(new THREE.Euler(TILT[h] ?? .2, h === 25 ? .2 : h === 12 || h === 21 || h === 22 ? .25 : .45, 0)); };
@@ -162,16 +166,21 @@ window.GS = window.GS || {};
   // 손의 보간 위치가 아닌 포인터 광선과 실제 선반 앞면의 교점으로 칸을 고른다.
   function shelfAtPointer() {
     const { origin, direction } = ray.ray;
-    let target = null, best = Infinity;
+    let hit = null, assisted = null, nearestEdge = Infinity;
     for (const c of cells) {
       const point = ray.ray.at((c.z - origin.z) / direction.z, tmp);
-      const dx = Math.abs(point.x - c.x), dy = point.y - c.y;
-      // 아래쪽의 이름표도 그 칸에 포함한다. 경계에서는 가장 가까운 칸을 고른다.
-      if (dx > c.w / 2 + .13 || dy < -c.h / 2 - .54 || dy > c.h / 2 + .12) continue;
-      const distance = dx * dx + dy * dy;
-      if (distance < best) { best = distance; target = c; }
+      const dx = Math.abs(point.x - c.x) - c.w / 2 - .13;
+      const dy = Math.abs(point.y - c.y + .21) - c.h / 2 - .33; // 아래쪽 이름표 포함
+      const inside = dx <= 0 && dy <= 0;
+      if (inside) hit = c;
+      // 맞는 칸만 경계 바깥까지 조금 여유를 둔다. 골든타임엔 바로 가리킨 칸이 우선.
+      const margin = Math.min(.24, c.w * .10, c.h * .13);
+      if (dx > margin || dy > margin || !held.some(g => g.kind === c.kind)) continue;
+      if (inside) return c;
+      const edge = Math.hypot(Math.max(dx, 0), Math.max(dy, 0));
+      if (edge <= margin && edge < nearestEdge) { assisted = c; nearestEdge = edge; }
     }
-    return target;
+    return assisted || hit;
   }
 
   function rebound(g, c, i) {
@@ -333,7 +342,7 @@ window.GS = window.GS || {};
     const rr = C.stat.reach * (any ? 1.6 : 1); ring.visible = hand.down && !hand.wall && hand.g.z > .3; if (hand.down) { ring.position.set(hand.g.x, .5, hand.g.z); const s = ring.scale.x + (rr - ring.scale.x) * Math.min(1, dt * 14); ring.scale.set(s, 1, s); ring.children[0].material.color.set(hand.kind >= 0 && !any ? GS.GEMS[hand.kind].c[0] : 0xfff3cf); ring.children[0].material.opacity = held.length >= C.stat.hand * (any ? 2 : 1) ? .25 + .25 * Math.sin(t * 12) : .6; } else ring.scale.set(.4, 1, .4);
     const P = sparks.geometry.attributes.position.array, K = sparks.geometry.attributes.color.array; sp.forEach((p, i) => { p.t += dt; const k = p.t / p.d; if (k >= 1) { P[i * 3 + 1] = -99; return; } p.v.y -= 1.2 * dt; p.p.addScaledVector(p.v, dt); P[i * 3] = p.p.x; P[i * 3 + 1] = p.p.y; P[i * 3 + 2] = p.p.z; const a = Math.sin(Math.PI * Math.min(1, k * 1.6 + .15)) ** 1 * p.s * .8; K[i * 3] = p.c.r * a; K[i * 3 + 1] = p.c.g * a; K[i * 3 + 2] = p.c.b * a; });
     sparks.geometry.attributes.position.needsUpdate = sparks.geometry.attributes.color.needsUpdate = true;
-    GS.Shop?.update(t, dt); calls = 0; post.render(scene, cam, any ? 1 : 0);
+    GS.Shop?.update(t, dt); calls = 0; post.render(scene, cam, any ? 1 : 0, batch);
   }
   let slow = 0, seen = 0, steady = false, prev = 0, dpr = 1, post, calls = 0, acc = 0, level = 0, frames = 0;
   // 화질 4단계: 느리면 1초 안에 내려간다. 원석이 손을 따라오는 게 먼저다.

@@ -1,4 +1,4 @@
-// 원석 그리기: C++(wasm)이 만든 저마다 다른 결정을 버퍼 하나에 담아 한 번에 그린다.
+// 원석 그리기: C++(wasm)이 만든 저마다 다른 결정을 버퍼 하나에 담아 불투명한 돌과 투명한 결정을 두 번에 나누어 그린다.
 // 원석마다 "칸(slot)"을 하나 받고, 위치·회전·색·내포물 값은 데이터 텍스처에서 읽는다.
 window.GS = window.GS || {};
 {
@@ -6,6 +6,9 @@ window.GS = window.GS || {};
   const HEAD = /* glsl */`
     precision highp float; precision highp int;`;
   const VERT = /* glsl */`${HEAD}
+    uniform int glassPass;
+    uniform float screen;
+    flat out vec2 finishInfo;
     in vec3 position; in float slot; uniform highp sampler2D shapes; uniform int maxv;
     uniform mat4 viewMatrix, projectionMatrix; uniform vec3 cameraPosition; uniform highp sampler2D data;
     out vec3 vP, vN, vW, vWN, vVo; out float vM; flat out vec4 fA, fB, fC, fD, fE, fF, fQ;
@@ -16,17 +19,67 @@ window.GS = window.GS || {};
       if(a.w <= 0.){ gl_Position = vec4(2.,2.,2.,1.); return; }
       fA = texelFetch(data, ivec2(2,s),0); fB = texelFetch(data, ivec2(3,s),0); fC = texelFetch(data, ivec2(4,s),0);
       fD = texelFetch(data, ivec2(5,s),0); fE = texelFetch(data, ivec2(6,s),0); fF = texelFetch(data, ivec2(7,s),0); fQ = q;
-      int k = (int(fF.w + .5)*maxv + gl_VertexID)*2; vec4 P = texelFetch(shapes, ivec2(k%2048, k/2048), 0); vec3 nn = texelFetch(shapes, ivec2(k%2048 + 1, k/2048), 0).xyz;
+      // 같은 인스턴스 버퍼를 쓰고, 이번 차례에 필요 없는 결정은 정점 단계에서 제외한다.
+      if(glassPass != 0 && (glassPass == 2) != (fA.w < .5 && fC.z > 0.)){
+        gl_Position=vec4(2.,2.,2.,1.); return;
+      }
+      int tpl = int(fF.w + .5), form = tpl / 8;
+      float polish = form >= 24 && form <= 26 ? 1. : (form == 3 ? .18 : .55);
+      finishInfo = vec2(a.w, polish);
+      int k = ((screen > .5 ? 0 : tpl)*maxv + gl_VertexID)*2; vec4 P = texelFetch(shapes, ivec2(k%2048, k/2048), 0); vec3 nn = texelFetch(shapes, ivec2(k%2048 + 1, k/2048), 0).xyz;
       if(dot(nn,nn) < .1){ gl_Position = vec4(2.,2.,2.,1.); return; }
       vec3 w = rot(q, P.xyz*a.w) + a.xyz;
       vP = P.xyz; vN = nn; vM = P.w; vW = w; vWN = rot(q, nn);
       vVo = rot(vec4(-q.xyz,q.w), cameraPosition - w);
       gl_Position = projectionMatrix*viewMatrix*vec4(w,1.);
     }`;
+  // 가게, 도감, 확대창과 초기 경량 재질이 함께 쓰는 광택과 투과광.
+  const FINISH = /* glsl */`
+    flat in vec2 finishInfo;
+    uniform mat4 viewMatrix;
+    uniform highp sampler2D behind;
+    uniform vec2 pixels;
+    vec3 finishStone(vec3 base, vec3 N, vec3 V, float nv) {
+      if(vM > .5) return base; // 결정 밑의 모암은 그대로 거칠게 둔다.
+      vec3 R = reflect(-V,N);
+      float polish = finishInfo.y, rim = pow(1.-nv, 4.);
+      float clear = fA.w < .5 ? fC.z : 0.;
+      if(clear > 0.) {
+        // 실제 장면의 색을 표면 법선 방향으로 굴절시킨다. 도감은 밝은 촬영대에서 본다.
+        vec3 ray = refract(-V,N,.65);
+        float depth = .38 + 1.4 * nv;
+        vec3 light = mix(vec3(.32,.23,.14), vec3(1.,.96,.84), smoothstep(-.85,.35,ray.y));
+        if(screen < .5) {
+          vec2 bend = (mat3(viewMatrix) * (ray + V)).xy;
+          float radius = finishInfo.x * pixels.y * 1.55 / max(1.,distance(cameraPosition,vW));
+          vec2 uv = (gl_FragCoord.xy + bend * radius * depth) / pixels;
+          light = textureLod(behind,clamp(uv,.001,.999),0.).rgb;
+        }
+        vec3 tint = exp(-depth * (1. - sqrt(clamp(fA.rgb,0.,1.))) * 1.55);
+        float clarity = clamp(clear * (.57 + .54*fB.x - .18*fB.y), 0., .86);
+        base = mix(base, light*tint + fD.rgb*.05, clarity * (1.-.85*rim));
+        base += fD.rgb * (.12 + .32*rim) * clear * (1.-nv);
+      }
+      // 창살 두 줄이 비치는 큰 창과 작은 황동등. 시점에 따라 반사 위치가 바뀐다.
+      vec2 pane = vec2(dot(R,vec3(.80,0.,.60)),dot(R,vec3(.30,.866,-.40)));
+      vec2 edge = abs(pane) / vec2(.32,.48);
+      float windowLight = (1.-smoothstep(.82,1.,max(edge.x,edge.y))) * smoothstep(.42,.65,R.z);
+      windowLight *= .2 + .8*smoothstep(.012,.045,min(abs(pane.x),abs(pane.y)));
+      float spot = max(0.,dot(R,normalize(vec3(.65,.42,.68))));
+      float spec = pow(max(dot(R,L),0.),mix(40.,145.,polish));
+      float fresnel = .035 + .965*rim;
+      vec3 reflections = vec3(1.,.976,.90)*windowLight + vec3(1.,.83,.59)*pow(spot,95.)*1.65;
+      float sparkle = pow(max(0.,cos(time*2.15 + fD.w*105.)),18.);
+      base += (reflections + key*spec*(1.+2.6*sparkle)) * polish * (.66 + fresnel);
+      return base + sky*rim*(.08 + .35*polish);
+    }
+  `;
+
   // 표면(mat): 0 투명 1 우윳빛 2 돌 3 금속 4 비단결 5 섬광 6 오팔   무늬(pat): CRYSTALS.md 참고
   const FRAG = /* glsl */`${HEAD}
     uniform vec3 cameraPosition, L, sky, ground, key; uniform float time, floorY, screen; uniform highp sampler3D noiseT, cellT;
     in vec3 vP, vN, vW, vWN, vVo; in float vM; flat in vec4 fA, fB, fC, fD, fE, fF, fQ; out vec4 o;
+    ${FINISH}
     vec3 rot(vec4 q, vec3 v){ return v + 2.0*cross(q.xyz, cross(q.xyz, v) + q.w*v); }
     float h1(vec3 p){ p = fract(p*.3183099+.1); p *= 17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
     vec3 h3(vec3 p){ return vec3(h1(p),h1(p+31.7),h1(p+73.1)); }
@@ -117,6 +170,7 @@ window.GS = window.GS || {};
         c=mix(c,er*film,clamp(F*.85,0.,.8)); c+=er*film*.045; c+=rainbow(nv*1.6+ph+q.x*.4)*smoothstep(1.0,2.4,g)*.16*clar; // 옅은 무지개
         c+=key*(pow(nh,160.)*1.5+pow(nh,20.)*.07)+col2*glint;
       }
+      c=finishStone(c,wN,wV,nv);
       c*=mix(.46,1.,smoothstep(-.05,1.2,vW.y-floorY));
       c+=(lite*.30+.05)*max(glow,0.)*(.35+.65*pow(1.-nv,1.5)); c*=1.+.28*max(glow,0.); c=mix(c,c*.42+vec3(.02,.012,.02),clamp(-glow,0.,1.));
       if(fE.w>.5){ float w=pow(.5+.5*sin(dot(vW,vec3(2.2,1.7,1.))*1.6-time*2.),10.); c+=vec3(1.,.88,.62)*(w*.8+.30*pow(1.-nv,2.)); }
@@ -128,9 +182,11 @@ window.GS = window.GS || {};
   const LITE = /* glsl */`${HEAD}
     uniform vec3 cameraPosition, L, sky, ground, key; uniform float time, floorY, screen;
     in vec3 vP, vN, vW, vWN, vVo; in float vM; flat in vec4 fA, fB, fC, fD, fE, fF, fQ; out vec4 o;
+    ${FINISH}
     void main(){ vec3 N=normalize(vWN), V=normalize(cameraPosition-vW); float d=dot(N,L), w=clamp(d*.5+.5,0.,1.), nv=clamp(dot(N,V),0.,1.), nh=max(dot(N,normalize(L+V)),0.), glow=fC.w;
       vec3 b=mix(mix(fE.rgb,fA.rgb,smoothstep(.05,.6,w)),fD.rgb,smoothstep(.5,1.,w)*.55); if(vM>.5) b=vec3(.42,.35,.30);
       vec3 c=b*(mix(ground,sky,N.y*.5+.5)*.6+key*w*.75); if(vM<.5) c+=sky*pow(1.-nv,4.)*.35+key*(pow(nh,60.)*.8+pow(nh,12.)*.08);
+      c=finishStone(c,N,V,nv);
       c*=mix(.46,1.,smoothstep(-.05,1.2,vW.y-floorY)); c+=(fD.rgb*.30+.05)*max(glow,0.)*.7; c=mix(c,c*.42,clamp(-glow,0.,1.)); if(fE.w>.5) c+=vec3(.25,.22,.15);
       if(screen>.5) c=pow(clamp(c,0.,1.),vec3(1./2.2)); o=vec4(c,1.); }`;
 
@@ -146,13 +202,21 @@ window.GS = window.GS || {};
     const w = GS.wasm, buf = w.mesh_buf(), n = w.gem_build(form, seed, detail, buf, maxv), M = new Float32Array(w.memory.buffer, buf, n * 7), D = tex.image.data; let o = at * maxv * 8;
     D.fill(0, o, o + maxv * 8); for (let i = 0, k = 0; i < n; i++, k += 7, o += 8) { D[o] = M[k]; D[o + 1] = M[k + 1]; D[o + 2] = M[k + 2]; D[o + 3] = M[k + 6]; D[o + 4] = M[k + 3]; D[o + 5] = M[k + 4]; D[o + 6] = M[k + 5]; } tex.needsUpdate = true;
   }
-  const uniforms = tex => ({ data: { value: tex }, noiseT: { value: null }, cellT: { value: null }, shapes: { value: null }, maxv: { value: MAXV }, time: { value: 0 }, floorY: { value: -9 }, screen: { value: 0 },
+  const uniforms = tex => ({
+    glassPass: { value: 0 }, behind: { value: null }, pixels: { value: new THREE.Vector2(1, 1) },
+    data: { value: tex }, noiseT: { value: null }, cellT: { value: null }, shapes: { value: null }, maxv: { value: MAXV }, time: { value: 0 }, floorY: { value: -9 }, screen: { value: 0 },
     L: { value: new THREE.Vector3(-.55, .75, .4).normalize() }, sky: { value: new THREE.Color(.72, .74, .80) }, ground: { value: new THREE.Color(.10, .07, .09) }, key: { value: new THREE.Color(1.0, .93, .82) } });
 
+  // 투과율은 연출용 상대값. 같은 유리질이라도 흑요석은 배경이 비치지 않는다.
+  const transmission = {
+    obsidian: 0, clear_quartz: 1, herkimer: 1, aquamarine: .94, japan_twin: .93,
+    smoky_quartz: .64, amethyst: .72, citrine: .81, fluorite: .84, rutilated_quartz: .66,
+    phantom_quartz: .68, ruby: .52, almandine: .40, cavansite: .22, vanadinite: .28,
+  };
   let rich = false;
   class Batch {
     constructor(slots) {
-      this.n = slots; this.data = new Float32Array(slots * TEX * 4);
+      this.n = slots; this.glassCount = 0; this.data = new Float32Array(slots * TEX * 4);
       this.tex = new THREE.DataTexture(this.data, TEX, slots, THREE.RGBAFormat, THREE.FloatType); this.tex.needsUpdate = true;
       this.free = Array.from({ length: slots }, (_, i) => slots - 1 - i); this.top = 0; this.used = new Uint8Array(slots);
     }
@@ -170,15 +234,21 @@ window.GS = window.GS || {};
     write(slot, kind, seed, detail, shiny) {
       const form = shape(kind, seed), tpl = tplOf(form, seed); if (this.single) carve(this.shapes, 0, form, tplSeed(tpl), detail, this.maxv);
       const t = traits(kind, seed), D = this.data, o = slot * TEX * 4, [li, mi, de, c2] = palette(kind, t), G = GS.GEMS[kind], ph = GS.formId(G.id, seed) === 40;
-      D.set([0, 0, 0, 0, 0, 0, 0, 1, mi.r, mi.g, mi.b, G.mat, t[3], t[4], t[5], t[6], ph ? 9 : G.pat, G.mat === 0 && G.family === '석영' && t[10] > .55 ? t[10] * .5 : 0, t[12], 0, li.r, li.g, li.b, t[13], de.r, de.g, de.b, shiny ? 1 : 0, ...(ph ? [.93, .95, .97] : [c2.r, c2.g, c2.b]), this.single ? 0 : tpl], o);
+      // 재질 0은 섬광용 채널을 투과율에 쓴다. 텍스처 폭은 그대로 유지한다.
+      const sheen = G.mat === 0 ? (transmission[G.id] ?? .76) : t[12];
+      D.set([0, 0, 0, 0, 0, 0, 0, 1, mi.r, mi.g, mi.b, G.mat, t[3], t[4], t[5], t[6], ph ? 9 : G.pat, G.mat === 0 && G.family === '석영' && t[10] > .55 ? t[10] * .5 : 0, sheen, 0, li.r, li.g, li.b, t[13], de.r, de.g, de.b, shiny ? 1 : 0, ...(ph ? [.93, .95, .97] : [c2.r, c2.g, c2.b]), tpl], o);
       return t;
     }
     add(kind, seed, shiny = false) {
       if (!this.free.length) return null;
       const i = this.free.pop(); this.used[i] = 1; if (i >= this.top) { this.top = i + 1; this.geo.instanceCount = this.top; }
-      const t = this.write(i, kind, seed, 0, shiny); return { i, o: i * TEX * 4, size: t[7] };
+      const t = this.write(i, kind, seed, 0, shiny);
+      const glass = GS.GEMS[kind].mat === 0 && transmission[GS.GEMS[kind].id] !== 0;
+      if (glass) this.glassCount++;
+      return { i, o: i * TEX * 4, size: t[7], glass };
     }
     remove(s) {
+      if (s.glass) this.glassCount--;
       this.data[s.o + 3] = 0; this.used[s.i] = 0; this.free.push(s.i);
       while (this.top > 0 && !this.used[this.top - 1]) this.top--; this.free.sort((a, b) => b - a); this.geo.instanceCount = this.top;
     }
