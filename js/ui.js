@@ -248,7 +248,8 @@ function currentHint(now) {
   if (s.stage > 0 || s.runs > 0) return '';
   const bought = Object.values(s.up || {}).some(v => v > 0);
   if (!bought) {
-    if (c.visibleUpgrades && c.visibleUpgrades().some(u => c.canBuy(u.id))) return '업그레이드를 살 수 있어요. 가게 장부를 봐요';
+    const first = c.visibleUpgrades && c.visibleUpgrades().find(u => c.canBuy(u.id));
+    if (first) return (upgradeTab(first) === 'grow' ? '확장' : '가게') + ' 탭에서 ‘' + first.name + '’을 강화할 수 있어요';
   } else if (!s.fulls) {
     if (!fullSince) fullSince = now;
     if (now - fullSince < 20) return '선반 한 칸을 가득 채우면 한 번에 팔리고 보너스를 받아요';
@@ -292,6 +293,7 @@ function buildTabs() {
   selectTab(tab);
 }
 function selectTab(id) {
+  stopHold();
   tab = id;
   for (const [t] of TABS) {
     const on = t === id;
@@ -299,14 +301,19 @@ function selectTab(id) {
     tabBtns[t].tabIndex = on ? 0 : -1;
     pages[t].hidden = !on;
   }
+  if (id === 'shop') pages.shop.scrollTop = 0;
   if (id === 'dex' || id === 'box') tabBtns[id]._dot.hidden = true;
   updatePanel();
 }
 
 /* ───────── 가게 (업그레이드) ───────── */
-let qtyMode = 1, shopKey = null, shopRows = [];
+// 가게 운영과 개인 능력은 같은 구매 규칙을 쓰되 수량은 탭마다 기억한다.
+const abilities = new Set(['hand', 'reach', 'polish', 'shiny', 'taste', 'gold']);
+const upgradeTab = u => abilities.has(u.id) ? 'grow' : 'shop';
+const menus = { shop: { qty: 1 }, grow: { qty: 1 } };
 let hold = null;
 function bulk(u) {
+  const qtyMode = menus[upgradeTab(u)].qty;
   const c = core(), lv = (S().up || {})[u.id] || 0, left = Math.max(0, u.max - lv), one = c.cost(u.id);
   let n = 1, total = one, step = one;
   const limit = qtyMode === 'max' ? left : Math.min(qtyMode, left);
@@ -318,6 +325,7 @@ function bulk(u) {
   return { lv, n: Math.max(1, Math.min(n, left || 1)), total };
 }
 function doBuy(u, repeat) {
+  const qtyMode = menus[upgradeTab(u)].qty;
   const c = core();
   if (c.maxed(u.id)) return false;
   let n = qtyMode === 'max' ? u.max : qtyMode, got = 0;
@@ -362,14 +370,20 @@ function setTag(t, maxed, can, cost, qtyText, have) {
   setText(t.qty, qtyText);
   if (!maxed && !can) setScale(t.near, have);
 }
-function buildShop() {
-  const p = pages.shop, list = core().visibleUpgrades(), stage = S().stage || 0;
-  p.textContent = ''; shopRows = [];
+function buildUpgrades(id, list, stage) {
+  const p = pages[id], menu = menus[id];
+  p.textContent = ''; menu.rows = [];
+  if (id === 'shop') {
+    menu.growth = el('section', 'growth');
+    p.appendChild(menu.growth);
+  } else {
+    p.appendChild(el('h2', 'head', '능력 강화'));
+  }
   const seg = el('div', 'seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', '한 번에 살 개수');
   for (const [m, label] of [[1, '×1'], [10, '×10'], ['max', '최대']]) {
-    const b = btn(null, label); b.setAttribute('aria-pressed', qtyMode === m);
+    const b = btn(null, label); b.setAttribute('aria-pressed', menu.qty === m);
     b.addEventListener('click', () => {
-      qtyMode = m;
+      menu.qty = m;
       for (const x of seg.children) x.setAttribute('aria-pressed', x === b);
       updatePanel();
     });
@@ -387,9 +401,9 @@ function buildShop() {
     const t = priceTag(); bindHold(t.wrap, u);
     row.append(ic, mid, t.wrap);
     p.appendChild(row);
-    shopRows.push({ u, lv, now, arrow, next, t });
+    menu.rows.push({ u, lv, now, arrow, next, t });
   }
-  const later = GS.UPGRADES.filter(u => u.stage === stage + 1);
+  const later = GS.UPGRADES.filter(u => u.stage === stage + 1 && upgradeTab(u) === id);
   if (later.length && GS.STAGES[stage + 1]) {
     const tz = el('div', 'teaser'), sil = el('span', 'sil');
     sil.innerHTML = later.slice(0, 3).map(u => icon(u.icon)).join('');
@@ -397,12 +411,18 @@ function buildShop() {
     p.appendChild(tz);
   }
 }
-function updateShop() {
-  const c = core(); if (!c.visibleUpgrades) return;
-  const key = (S().stage || 0) + '|' + c.visibleUpgrades().map(u => u.id).join();
-  if (key !== shopKey) { shopKey = key; buildShop(); }
+function updateUpgrades(id, info) {
+  const c = core(), menu = menus[id], stage = S().stage || 0;
+  const list = c.visibleUpgrades().filter(u => upgradeTab(u) === id);
+  const key = stage + '|' + list.map(u => u.id).join() + '|' + (S().stardustTotal > 0);
+  if (key !== menu.key) {
+    menu.key = key;
+    buildUpgrades(id, list, stage);
+    if (id === 'shop') buildGrowth(menu.growth, info);
+  }
+  if (id === 'shop') updateGrowth(info);
   const money = S().money;
-  for (const r of shopRows) {
+  for (const r of menu.rows) {
     const u = r.u, maxed = c.maxed(u.id), b = bulk(u);
     setText(r.lv, 'Lv.' + b.lv);
     setText(r.now, c.effect(u.id, b.lv));
@@ -426,7 +446,7 @@ function silRow(gems, px, named) {
 }
 
 /* ───────── 확장 ───────── */
-let growKey = null, growRefs = null;
+let growRefs = null;
 function nextInfo() {
   const c = core(); const i = c.expandInfo && c.expandInfo();
   if (!i) return null;
@@ -450,21 +470,26 @@ function stageSteps() {
   });
   return ol;
 }
-function buildGrow(info) {
-  const p = pages.grow; p.textContent = ''; growRefs = {};
-  const card = el('div', 'card');
+function buildGrowth(p, info) {
+  const card = el('div', 'card expansion');
+  const details = el('details', 'growth-info');
+  details.appendChild(el('summary', null, info ? '확장 혜택과 가게 단계' : '가게 단계'));
   if (info) {
-    card.append(el('p', 'sub', '다음 가게'), el('h2', null, info.st.name), el('p', 'sub', info.st.line), el('p', 'unlock', info.st.unlock + '. 수입 ×' + info.st.mult));
+    const heading = el('div', 'growth-heading'), title = el('div');
+    title.append(el('p', 'sub', '다음 가게 · 수입 ×' + info.st.mult), el('h2', null, info.st.name));
+    const go = btn('big-btn', '가게 확장');
+    go.addEventListener('click', () => { if (!core().expand()) sfx('deny'); });
+    heading.append(title, go);
+    const m = meter('비용'), f = meter('선반 완판');
+    const meters = el('div', 'growth-meters');
+    meters.append(m.m, f.m);
+    card.append(heading, meters);
+    growRefs = { m, f, go };
+    details.append(el('p', 'sub', info.st.line), el('p', 'unlock', info.st.unlock));
     if (info.gems.length) {
-      card.appendChild(el('p', 'sub', '새 선반 ' + shelfCount(info.gems) + '칸, 새 크리스탈 ' + info.gems.length + '종'));
-      card.appendChild(silRow(info.gems, 40));
+      details.appendChild(el('p', 'sub', '새 선반 ' + shelfCount(info.gems) + '칸, 새 크리스탈 ' + info.gems.length + '종'));
+      details.appendChild(silRow(info.gems, 40));
     }
-    const m = meter('모은 돈'), f = meter('가득 채운 선반');
-    const go = btn('big-btn', '가게 넓히기');
-    go.addEventListener('click', () => { if (core().expand()) updatePanel(); else sfx('deny'); });
-    const why = el('p', 'sub'); why.style.marginTop = '8px';
-    card.append(m.m, f.m, go, why);
-    growRefs = { m, f, go, why };
   } else {
     card.append(el('p', 'sub', '가장 큰 가게까지 왔어요'), el('h2', null, '새 광맥 계약'), el('p', 'sub', '가게를 정리하고 새 광맥에서 다시 시작해요. 별빛 조각으로 영원히 남는 특전을 살 수 있어요.'));
     const gain = el('div', 'gain num');
@@ -474,27 +499,27 @@ function buildGrow(info) {
     card.append(gain, go, why);
     growRefs = { gain, go, why };
   }
+  details.appendChild(stageSteps());
+  card.appendChild(details);
   p.appendChild(card);
   if ((S().stardustTotal || 0) > 0) {
-    p.appendChild(el('h3', 'head', '별빛 특전'));
-    const have = el('p', 'note num'); p.appendChild(have);
+    const perks = el('details', 'growth-info perks');
+    perks.appendChild(el('summary', null, '별빛 특전'));
+    p.appendChild(perks);
+    const have = el('p', 'note num'); perks.appendChild(have);
     growRefs.have = have;
     growRefs.perks = GS.PERKS.map(k => {
       const row = el('div', 'perk'), d = el('div'), name = el('div', 'up-name', k.name), lv = el('span', 'up-lv num');
       name.appendChild(lv); d.append(name, el('div', 'up-desc', k.desc));
       const t = priceTag();
       t.wrap.addEventListener('click', () => { if (!(core().canPerk(k.id) && core().buyPerk(k.id))) sfx('deny'); updatePanel(); });
-      row.append(d, t.wrap); p.appendChild(row);
+      row.append(d, t.wrap); perks.appendChild(row);
       return { k, lv, t };
     });
   }
-  p.appendChild(el('h3', 'head', '가게가 자라는 길'));
-  p.appendChild(stageSteps());
 }
-function updateGrow() {
-  const info = nextInfo();
-  const key = (S().stage || 0) + '|' + (info ? info.idx : 'x') + '|' + ((S().stardustTotal || 0) > 0);
-  if (key !== growKey) { growKey = key; buildGrow(info); }
+
+function updateGrowth(info) {
   const r = growRefs;
   if (info) {
     setText(r.m.v, fmt(Math.min(S().money, info.cost)) + ' / ' + fmt(info.cost));
@@ -502,7 +527,7 @@ function updateGrow() {
     setText(r.f.v, Math.min(info.haveFulls, info.fulls) + ' / ' + info.fulls + '칸');
     setScale(r.f.fill, info.fulls ? info.haveFulls / info.fulls : 1);
     setAttr(r.go, 'aria-disabled', !info.ok);
-    setText(r.why, info.ok ? '준비가 다 됐어요.' : info.haveFulls < info.fulls ? '선반을 ' + (info.fulls - info.haveFulls) + '칸 더 가득 채워요.' : fmt(info.cost - S().money) + '만 더 모으면 돼요.');
+    r.go.disabled = !info.ok;
   } else {
     const g = core().starGain ? core().starGain() : 0;
     setText(r.gain, '별빛 조각 ' + fmt(g) + '개');
@@ -532,36 +557,6 @@ function confirmPrestige() {
     no.addEventListener('click', closeModal);
     body.append(dl, ok, no);
   } });
-}
-
-/* ───────── 다음 확장 띠 ───────── */
-let strip = null;
-function buildStrip() {
-  const b = $('#strip'); b.textContent = '';
-  const name = el('span', 's-name'), val = el('span', 's-val num'), bars = el('span', 's-bars');
-  const a = el('span', 'bar'), ai = el('i'), c = el('span', 'bar'), ci = el('i');
-  a.appendChild(ai); c.appendChild(ci); bars.append(a, c); b.append(name, val, bars);
-  strip = { b, name, val, bars, a: ai, c: ci };
-  b.onclick = () => selectTab('grow');
-}
-function updateStrip() {
-  const info = nextInfo();
-  if (info) {
-    setText(strip.name, info.ok ? '가게 확장 가능 · ' + info.st.name : '다음: ' + info.st.name);
-    setText(strip.val, info.ok ? '' : '선반 ' + Math.min(info.haveFulls, info.fulls) + '/' + info.fulls);
-    setScale(strip.a, info.cost ? S().money / info.cost : 1);
-    setScale(strip.c, info.fulls ? info.haveFulls / info.fulls : 1);
-    setHidden(strip.bars, info.ok);
-    setCls(strip.b, 'ok', info.ok);
-    setAttr(strip.b, 'aria-label', '다음 가게 ' + info.st.name + ', 돈 ' + Math.floor(Math.min(1, S().money / info.cost) * 100) + '%, 선반 ' + info.haveFulls + '/' + info.fulls);
-  } else {
-    const g = core().starGain ? core().starGain() : 0;
-    setText(strip.name, '새 광맥 계약');
-    setText(strip.val, '별빛 조각 ' + fmt(g) + '개');
-    setHidden(strip.bars, true);
-    setCls(strip.b, 'ok', g > 0);
-    strip.b.removeAttribute('aria-label');
-  }
 }
 
 /* ───────── 모양 명칭 ───────── */
@@ -890,16 +885,16 @@ function updateLog() {
   for (const x of logRefs.stats) setText(x.dd, x.f(S()));
 }
 
-const UPDATERS = { shop: updateShop, grow: updateGrow, dex: updateDex, box: updateBox, log: updateLog };
+const UPDATERS = { dex: updateDex, box: updateBox, log: updateLog };
 function updatePanel() {
-  if (!GS.S || !strip) return;
-  updateStrip();
-  UPDATERS[tab]();
+  if (!GS.S || !pages.shop) return;
   const info = nextInfo();
-  setHidden(tabBtns.grow._dot, !(info && info.ok) || tab === 'grow');
+  if (menus[tab]) updateUpgrades(tab, info);
+  else UPDATERS[tab]();
+  setHidden(tabBtns.shop._dot, tab === 'shop' || !info?.ok);
 }
 function refreshAll() {
-  shopKey = growKey = dexKey = boxKey = logKey = null;
+  menus.shop.key = menus.grow.key = dexKey = boxKey = logKey = null;
   lastStage = S().stage || 0;
   moneyShown = S().money || 0;
   applySound();
@@ -1042,7 +1037,6 @@ function init() {
   $('.gold-ico').innerHTML = icon('sun');
   lastStage = S().stage || 0;
   moneyShown = S().money || 0;
-  buildStrip();
   buildTabs();
   paintSound();
   applySound();
