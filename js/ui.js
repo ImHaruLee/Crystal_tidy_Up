@@ -30,7 +30,7 @@ const svg = body => '<svg viewBox="0 0 48 48" aria-hidden="true" focusable="fals
 const P = (d, f) => '<path d="' + d + '" fill="' + f + '"/>';
 const C = (x, y, r, f) => '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + f + '"/>';
 const L = (d, c, w) => '<path d="' + d + '" fill="none" stroke="' + c + '" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round"/>';
-const G = '#5a1430', GL = '#8a2b4d', GD = '#3d0b20', T = '#0fa89d', TL = '#7fdbd2', TD = '#08756d', R = '#f3a9b8', RL = '#fde3e6', RD = '#c96a83', Y = '#f5b52e', YL = '#ffe9a6', YD = '#b56a08', W = '#fff6f5';
+const G = '#563014', GL = '#a26736', GD = '#331d10', T = '#879447', TL = '#d5dd91', TD = '#475326', R = '#dfab69', RL = '#fff0c9', RD = '#a56435', Y = '#db9d38', YL = '#ffe6a3', YD = '#925117', W = '#fff8e8';
 
 // 작은 원석 하나 (x, y = 중심)
 const gemlet = (x, y, s, a, b, c) =>
@@ -43,21 +43,21 @@ const ICONS = {
     L('M15 15v10M20 10v11M26 11v10', '#ffd0b3', 2) + gemlet(25, 33, 1, RL, R, RD),
   crate: P('M5 18 24 10l19 8-19 8Z', GD) + gemlet(16, 15, .9, '#e2c8ff', '#9a5fe0', '#4f2391') + gemlet(32, 15, .9, TL, T, TD) + gemlet(24, 12, 1.1, YL, Y, YD) +
     P('M5 18l19 8v18L5 36Z', '#d99a5b') + P('M43 18l-19 8v18l19-8Z', '#a8683a') + L('M6 27l18 8M6 19l18 8', '#f3c28a', 2) + L('M42 27l-18 8', '#7c4724', 2) + L('M12 23v16M36 23v16', '#7c4724', 3),
-  polish: P('M8 19 16 9h16l8 10-16 23Z', T) + P('M8 19h32L24 42Z', TD) + P('M8 19 16 9h8l-6 10 6 23Z', TL) + P('M18 19l6-10 6 10Z', '#c9fff8') +
+  polish: P('M8 19 16 9h16l8 10-16 23Z', T) + P('M8 19h32L24 42Z', TD) + P('M8 19 16 9h8l-6 10 6 23Z', TL) + P('M18 19l6-10 6 10Z', '#f4f6bf') +
     P('M38 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z', Y) + P('M9 32l1.5 4 4 1.500-4 1.5L9 43l-1.500-4-4-1.500 4-1.5Z', Y),
-  magnet: P('M7 24c0-23 34-23 34 0v17H30V24c0-8-12-8-12 0v17H7Z', G) + P('M7 24C7 12 15 7 23 7c-7 2-11 8-11 17v17H7Z', '#b8476a') + P('M35 12c4 3 6 7 6 12v17h-5V24c0-4 0-8-1-12Z', GD) +
+  magnet: P('M7 24c0-23 34-23 34 0v17H30V24c0-8-12-8-12 0v17H7Z', G) + P('M7 24C7 12 15 7 23 7c-7 2-11 8-11 17v17H7Z', '#ad693e') + P('M35 12c4 3 6 7 6 12v17h-5V24c0-4 0-8-1-12Z', GD) +
     P('M7 33h11v10H7zM30 33h11v10H30z', '#e8e4f4') + P('M13 33h5v10h-5zM36 33h5v10h-5z', '#9fa9cc') + L('M22 42l2-5 2 5', T, 3),
   truck: P('M3 11h27v24H3Z', T) + P('M3 29h27v6H3Z', TD) + P('M3 11h27v4H3Z', TL) + gemlet(16, 22, 1.2, W, RL, R) +
-    P('M30 18h9l7 9v8H30Z', G) + P('M33 21h5l4 6h-9Z', '#c9fff8') + C(12, 36, 6, GD) + C(12, 36, 2.5, W) + C(37, 36, 6, GD) + C(37, 36, 2.5, W),
+    P('M30 18h9l7 9v8H30Z', G) + P('M33 21h5l4 6h-9Z', '#f4f6bf') + C(12, 36, 6, GD) + C(12, 36, 2.5, W) + C(37, 36, 6, GD) + C(37, 36, 2.5, W),
   shelf: P('M5 6h38v37H5Z', '#c98a52') + P('M9 10h30v13H9zM9 27h30v12H9z', '#6b3c22') + P('M5 6h38v4H5ZM5 6h4v37H5Z', '#f0c08a') +
     gemlet(16, 18, .75, RL, R, RD) + gemlet(27, 18, .85, '#e2c8ff', '#9a5fe0', '#4f2391') + gemlet(21, 34, .85, TL, T, TD) + gemlet(33, 34, .75, YL, Y, YD),
   eye: P('M3 25C12 10 36 10 45 25 36 40 12 40 3 25Z', W) + P('M3 25c9 11 33 11 42 0-6 20-36 20-42 0Z', R) + C(24, 24, 10, T) + C(24, 26, 8, TD) + C(24, 25, 4.500, GD) + C(20.500, 20.500, 3, '#fff') +
     L('M4 23C13 9 35 9 44 23', G, 3.500) + L('M10 14l-3-5M24 11V5M38 14l3-5', G, 3),
   mole: P('M6 44c0-24 6-36 18-36s18 12 18 36Z', '#7a5568') + P('M24 8c12 0 18 12 18 36H31c6-12 5-28-7-36Z', '#57384a') + P('M11 17c1-18 25-18 26 0Z', Y) + P('M11 17c0-9 6-13 11-13-5 3-7 8-7 13Z', YL) + P('M8 16h32v4H8Z', YD) +
     C(17, 26, 2.500, GD) + C(31, 26, 2.500, GD) + '<ellipse cx="24" cy="33" rx="9" ry="7" fill="#e9c6c4"/>' + '<ellipse cx="24" cy="30" rx="4.500" ry="3.500" fill="#ee5a92"/>' + C(22.500, 29, 1.200, '#fff') +
-    P('M3 37c4-7 12-4 12 2v5H5Z', '#f3a9b8') + P('M45 37c-4-7-12-4-12 2v5h10Z', '#c96a83'),
-  boots: P('M11 6h17v21c2 4 15 4 16 12v5H11Z', G) + P('M11 6h6v34h-6Z', '#b8476a') + P('M11 39h33v5H11Z', GD) + P('M10 5h19v8H10Z', T) + P('M10 5h19v3H10Z', TL) +
-    L('M31 32c4 1 8 3 9 6', '#c96a83', 2.500) + L('M2 22h5M1 30h6M3 38h4', TD, 3),
+    P('M3 37c4-7 12-4 12 2v5H5Z', '#dfab69') + P('M45 37c-4-7-12-4-12 2v5h10Z', '#a56435'),
+  boots: P('M11 6h17v21c2 4 15 4 16 12v5H11Z', G) + P('M11 6h6v34h-6Z', '#ad693e') + P('M11 39h33v5H11Z', GD) + P('M10 5h19v8H10Z', T) + P('M10 5h19v3H10Z', TL) +
+    L('M31 32c4 1 8 3 9 6', '#a56435', 2.500) + L('M2 22h5M1 30h6M3 38h4', TD, 3),
   book: P('M9 6h29c3 0 4 1 4 4v33H12c-4 0-5-3-5-6V9c0-2 1-3 2-3Z', G) + P('M12 37h28v5H12c-3 0-3-5 0-5Z', W) + P('M9 6h5v31h-3c-2 0-3 1-4 2V9c0-2 1-3 2-3Z', GD) + P('M14 6h25v3H14Z', GL) +
     gemlet(27, 22, 1.350, TL, T, TD) + P('M32 37h6v9l-3-3-3 3Z', Y),
   geode: P('M4 27C4 13 14 6 25 6s20 9 19 22-11 16-21 15S4 39 4 27Z', '#9a7b72') + P('M9 27c0-10 7-16 16-16s15 7 14 17-8 11-16 10S9 36 9 27Z', RL) + P('M12 27c0-8 6-13 13-13s12 6 11 14-6 9-13 8-11-3-11-9Z', '#4f2391') +
@@ -88,7 +88,7 @@ function portrait(k) {
     () => body('#4f2391') + face(P('M11 24C10 7 40 9 37 25c-2-7-6-8-9-9-4 5-12 4-17 8Z', '#3a2318') + P('M17 33q7-5 14 0-4 3-7 0-3 3-7 0Z', '#3a2318')),
     () => P('M9 46C6 2 42 2 39 46Z', '#8a3b1c') + body(R) + face(P('M11 26C11 9 37 9 37 25c-9-1-13-4-16-9-2 5-6 8-10 10Z', '#a9502a') + gemlet(36, 20, .55, TL, T, TD)),
     () => body(GD) + face(P('M12 22c6-5 18-5 24 0v-4H12Z', '#2e0b19') + P('M5 21c8-6 30-6 38 0-10-2-28-2-38 0ZM13 18 27 0l8 18Z', '#4f2391') + L('M14 17q10-4 20 0', Y, 3)),
-    () => body('#b56a08') + C(12, 15, 6, '#4a2a18') + C(36, 15, 6, '#4a2a18') + face(P('M11 27C9 7 39 7 37 27c-3-8-9-9-13-9s-10 1-13 9Z', '#4a2a18') + C(33, 16, 3.500, '#e3174b')),
+    () => body('#925117') + C(12, 15, 6, '#4a2a18') + C(36, 15, 6, '#4a2a18') + face(P('M11 27C9 7 39 7 37 27c-3-8-9-9-13-9s-10 1-13 9Z', '#4a2a18') + C(33, 16, 3.500, '#e3174b')),
   ];
   return svg(C(24, 24, 24, ['#f7dfe1', '#d2ffe9', '#fff0b0', '#e2fbff', '#e2c8ff', '#ffd6c2'][k]) + art[k]());
 }
@@ -238,7 +238,7 @@ function totalSorted() { let n = 0; const s = S().sorted || {}; for (const k in 
 function currentHint(now) {
   if (customHint && now < customUntil) return customHint;
   const s = S(), c = core();
-  if (!(s.stage > 0 || s.runs > 0) && totalSorted() < 8) return '원석을 누른 채 쓸어 담고, 선반으로 끌어다 놓아요';
+  if (!(s.stage > 0 || s.runs > 0) && totalSorted() < 8) return '원석을 쓸어 담아 같은 종류의 선반 칸에 놓아요';
   if (!earDone) {
     if (!earSince) earSince = now;
     if (now - earSince < 7) return '이어폰을 끼면 원석 소리가 더 좋아요';
@@ -258,6 +258,14 @@ function currentHint(now) {
 function hint(text) { customHint = text; customUntil = performance.now() / 1000 + 6; dirty = true; }
 
 /* ───────── 탭 ───────── */
+const tabArt = {
+  shop: 'M4 11v10h16V11M2 9l2-6h16l2 6a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0ZM9 21v-6h6v6',
+  grow: 'M13 4h7v7M20 4L10 14M10 5H4v15h15v-6',
+  dex: 'M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15',
+  box: 'M3 10l4-6h10l4 6-9 11ZM3 10h18M12 4l-4 6 4 11 4-11Z',
+  log: 'M5 4h14v17H5zM9 2v4m6-4v4M9 11h6m-6 4h4',
+};
+
 const TABS = [['shop', '가게'], ['grow', '확장'], ['dex', '도감'], ['box', '보석함'], ['log', '기록']];
 const pages = {}, tabBtns = {};
 let tab = 'shop';
@@ -265,7 +273,9 @@ function buildTabs() {
   const bar = $('#tabs'), wrap = $('#pages');
   bar.textContent = ''; wrap.textContent = '';
   for (const [id, name] of TABS) {
-    const b = btn('tab', name);
+    const b = btn('tab');
+    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${tabArt[id]}"/></svg>`;
+    b.append(name);
     b.id = 'tab-' + id; b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', 'page-' + id);
     const dot = el('span', 'dot'); dot.hidden = true; b.appendChild(dot); b._dot = dot;
     b.addEventListener('click', () => selectTab(id));
@@ -810,7 +820,7 @@ function openMenu() {
   openModal({ title: '가게 안내', build(body) {
     const dl = el('dl', 'facts');
     fact(dl, '담기', '원석을 누른 채 같은 종류를 쓸어 담아요');
-    fact(dl, '정리', '선반에 끌어다 놓으면 자기 칸에 줄 맞춰 들어가요');
+    fact(dl, '정리', '같은 종류의 칸에 놓아요. 다른 칸에 놓은 원석은 작업대로 튕겨 나와요');
     fact(dl, '완판', '한 칸이 가득 차면 통째로 팔리고 보너스를 받아요');
     fact(dl, '말끔', '탁자를 다 비우면 보너스가 있어요');
     const go = btn('big-btn', '가게로 돌아가기'); go.dataset.focus = '1'; go.addEventListener('click', closeModal);

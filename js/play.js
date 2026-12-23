@@ -4,7 +4,7 @@ window.GS = window.GS || {};
   const V = THREE.Vector3, Q = THREE.Quaternion, C = GS.core, R0 = 0.42, NB = 420, SLOTS = 760;
   const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = t => t * t * (3 - 2 * t);
   let canvas, renderer, scene, cam, batch, L, fx, W, H, bodies, free = [], t = 0, last = 0, stage = -1;
-  let gems = new Set(), pile = new Set(), fly = [], held = [], cells = [], moles = [], geodes = [], leaving = [];
+  let gems = new Set(), pile = new Set(), fly = [], held = [], rebounds = [], cells = [], moles = [], geodes = [], leaving = [];
   let hand = { down: false, any: false, kind: -1, p: new V(), g: new V(), vx: 0, tick: 0 }, hover = -1, ray = new THREE.Raycaster(), ptr = new THREE.Vector2(9, 9), over = false;
   let truckT = 0, crate = null, delivery = { n: 0, value: 0, done: true }, calm = 0, ring, blobs, sparks, wave = -9, goldGauge = 0, rain = 0, rustleAt = 0;
   const sound = (n, o) => { try { GS.Audio?.play(n, o); } catch {} };
@@ -78,15 +78,17 @@ window.GS = window.GS || {};
     bodies.set([x, y, z, g.r || g.s * .98, x - vx, y - vy, z - vz, 1, g.q.x, g.q.y, g.q.z, g.q.w, rnd(-.2, .2), rnd(-.2, .2), rnd(-.2, .2), 0], o); return true;
   }
   function unbody(g) { bodies[g.body * 16 + 7] = 0; free.push(g.body); g.body = -1; }
+  // 손에 들거나 튕기는 중인 돌이 작업대로 돌아올 물리 슬롯은 비워 둔다.
+  const availableBodies = () => free.length - held.length - rebounds.length;
   function drop(kind, x, y, z, vx, vy, vz) {
-    if (!free.length) return null; const g = make(kind, C.rollShiny()); if (!g) return null;
+    if (availableBodies() <= 0) return null; const g = make(kind, C.rollShiny()); if (!g) return null;
     if (!body(g, x, y, z, vx, vy, vz)) { kill(g); return null; } g.p.set(x, y, z); pile.add(g); delivery.n++; delivery.value += C.price(GS.GEMS[kind].id); delivery.done = false; return g;
   }
 
   // ---------- 하역 ----------
   function pour(auto) {
-    const n = C.crateSize(); if (truckT < 1 || crate || pile.size + n > 330) return false;
-    if (pile.size || geodes.length) C.breakStreak(); else { delivery = { n: 0, value: 0, done: true }; if (!held.length && !fly.length && !moles.some(m => m.bag.length)) restock(); }
+    const n = C.crateSize(); if (truckT < 1 || crate || pile.size + held.length + rebounds.length + n > 330) return false;
+    if (pile.size || held.length || rebounds.length || geodes.length) C.breakStreak(); else { delivery = { n: 0, value: 0, done: true }; if (!fly.length && !moles.some(m => m.bag.length)) restock(); }
     truckT = 0; crate = { t: 0, n, out: 0, dur: .55 + Math.min(1.5, n / 110), x: rnd(-1, 1) * L.tray.hw * .35, geode: GS.S.stage >= 2 && Math.random() < .35 + .05 * (GS.S.up.geode || 0) };
     setTimeout(() => sound('pour', { n, pan: pan(crate?.x || 0) }), 480); return true;
   }
@@ -117,6 +119,7 @@ window.GS = window.GS || {};
     GS._agate = new THREE.CanvasTexture(c2); GS._agate.colorSpace = THREE.SRGBColorSpace;
   }
   function addGeode(x, y, z) {
+    if (availableBodies() <= 0) return;
     geoAssets(); const m = new THREE.Group(), ball = new THREE.Mesh(geoGeo, geoMat); ball.castShadow = true; m.add(ball); const lines = [];
     for (let i = 0; i < 4; i++) { const pts = [], ax = new V().randomDirection(), b = new V().crossVectors(ax, new V().randomDirection()).normalize(), c = new V().crossVectors(ax, b), a0 = rnd(6);
       for (let k = 0; k < 9; k++) { const a = a0 + k * .24; pts.push(new V().addScaledVector(b, Math.cos(a)).addScaledVector(c, Math.sin(a)).addScaledVector(ax, rnd(-.13, .13)).normalize().multiplyScalar(.985)); }
@@ -131,7 +134,7 @@ window.GS = window.GS || {};
     for (const s of [-1, 1]) { const h = new THREE.Group(), o = new THREE.Mesh(halfGeo, geoMat), d = new THREE.Mesh(new THREE.CircleGeometry(.92, 40), new THREE.MeshLambertMaterial({ map: GS._agate })); d.rotation.x = Math.PI / 2; d.material.side = THREE.DoubleSide; h.add(o, d);
       for (let i = 0; i < 16; i++) { const a = rnd(6.28), r = Math.sqrt(rnd()) * .55, k = new THREE.Mesh(CONE, CONEM); k.position.set(Math.cos(a) * r, -.10, Math.sin(a) * r); k.scale.setScalar(rnd(.6, 1.2)); k.rotation.set(Math.PI + rnd(-.4, .4), 0, rnd(-.4, .4)); h.add(k); }
       h.position.set(x, y + .4, z); scene.add(h); leaving.push({ half: h, t: 0, s, v: new V(s * 3.2, 7, .8) }); }
-    const ks = cells.slice(-Math.max(3, GS.S.stage)).map(c => c.kind), n = Math.min(C.stat.geode, free.length);
+    const ks = cells.slice(-Math.max(3, GS.S.stage)).map(c => c.kind), n = Math.min(C.stat.geode, availableBodies());
     for (let i = 0; i < n; i++) { const a = rnd(6.28), v = rnd(.03, .09); drop(ks[Math.floor(rnd(ks.length))], x + Math.cos(a) * .3, y + .4 + i * .02, z + Math.sin(a) * .3, Math.cos(a) * v, rnd(.12, .24), Math.sin(a) * v); }
     burst(g.p, 0xc58bff, 34, 2.2);
   }
@@ -150,14 +153,56 @@ window.GS = window.GS || {};
   const gold = () => GS.S.gold > 0;
   function nearest(max) { let best = null, bs = 1e9; for (const g of pile) { const d = ray.ray.distanceToPoint(g.p); if (d < max) { const s = d + ray.ray.origin.distanceTo(g.p) * .35; if (s < bs) { bs = s; best = g; } } } return best; }
   function down(e) {
-    if (e.button) return; aim(e); try { canvas.setPointerCapture(e.pointerId); } catch {} GS.Audio?.unlock?.();
+    if (e.button || hand.down) return; hand.pointer = e.pointerId; aim(e); try { canvas.setPointerCapture(e.pointerId); } catch {} GS.Audio?.unlock?.();
     for (const g of geodes) if (ray.ray.distanceToPoint(g.p) < 1.0) { hitGeode(g); return; }
     const g = nearest(R0 * .95) || nearest(1.0); hand.down = true; hand.kind = g ? g.kind : -1; hand.any = gold(); over = true;
     at(.5, hand.g); reachTo(hand.p); if (g) take(g);
   }
   function take(g) { pile.delete(g); if (g.body >= 0) { GS.wasm.phys_wake(g.p.x, g.p.z, 1.3); unbody(g); } g.st = 'hand'; g.v.set(0, 0, 0); held.push(g); sound('pick', { n: held.length, pan: pan(g.p.x) }); }
-  function overShelf() { // 손끝이 선반 앞인가. 칸 사이 틈에 놓아도 되게 조금 넉넉히 본다
-    reachTo(tmp); return hand.wall && cells.some(c => Math.abs(tmp.x - c.x) < c.w / 2 + .35 && Math.abs(tmp.y - c.y) < c.h / 2 + .45);
+  // 손의 보간 위치가 아닌 포인터 광선과 실제 선반 앞면의 교점으로 칸을 고른다.
+  function shelfAtPointer() {
+    const { origin, direction } = ray.ray;
+    let target = null, best = Infinity;
+    for (const c of cells) {
+      const point = ray.ray.at((c.z - origin.z) / direction.z, tmp);
+      const dx = Math.abs(point.x - c.x), dy = point.y - c.y;
+      // 아래쪽의 이름표도 그 칸에 포함한다. 경계에서는 가장 가까운 칸을 고른다.
+      if (dx > c.w / 2 + .13 || dy < -c.h / 2 - .54 || dy > c.h / 2 + .12) continue;
+      const distance = dx * dx + dy * dy;
+      if (distance < best) { best = distance; target = c; }
+    }
+    return target;
+  }
+
+  function rebound(g, c, i) {
+    const tray = L.tray, a = i * 2.4, radius = .19 * Math.sqrt(i);
+    const from = ray.ray.at((c.z - ray.ray.origin.z) / ray.ray.direction.z, new V());
+    from.x = clamp(from.x, c.x - c.w / 2, c.x + c.w / 2) + Math.cos(a) * radius;
+    from.y = Math.max(c.y - c.h / 2 + .25, from.y) + Math.sin(a) * radius * .5;
+    from.z += .45;
+    const x = clamp(from.x * .72 + Math.cos(a) * radius, tray.x - tray.hw + .7, tray.x + tray.hw - .7);
+    const z = tray.z + rnd(-1, .8);
+    g.st = 'rebound'; g.s = g.base;
+    rebounds.push({ g, start: g.p.clone(), from, x, z, t: -.08, duration: .30 + .035 * from.y });
+  }
+
+  function stepRebounds(dt) {
+    for (let i = rebounds.length - 1; i >= 0; i--) {
+      const r = rebounds[i], { g, start, from, x, z, duration } = r;
+      r.t += dt;
+      // 빠른 드래그도 놓은 칸까지 닿은 뒤 앞으로 튕긴다.
+      if (r.t < 0) { g.p.lerpVectors(start, from, 1 + r.t / .08); continue; }
+      // 물리 엔진의 중력(26)에 맞춘 포물선과 그 끝의 속도
+      const k = Math.min(1, r.t / duration), lift = 13 * duration ** 2, dy = 1.55 - from.y;
+      g.p.set(from.x + (x - from.x) * k, from.y + dy * k + lift * k * (1 - k), from.z + (z - from.z) * k);
+      g.q.premultiply(tq.setFromAxisAngle(tmp2.set(1, 0, 0), dt * 9));
+      if (k < 1) continue;
+      // 작업대 벽을 넘은 뒤에만 WASM 물리에 넘겨 바닥과 다른 돌에 부딪히게 한다.
+      const frames = duration * 60;
+      if (!body(g, x, g.p.y, z, (x - from.x) / frames, (dy - lift) / frames, (z - from.z) / frames)) continue;
+      GS.wasm.phys_wake(x, z, 1.4);
+      g.st = 'pile'; pile.add(g); rebounds.splice(i, 1);
+    }
   }
   function putDown() { // 선반이 아닌 곳에 놓으면 그 자리에 도로 떨어진다
     const T = L.tray, mx = T.hw - .7, mz = T.hd - .7, x = clamp(hand.p.x, T.x - mx, T.x + mx), z = clamp(hand.p.z, T.z - mz, T.z + mz), left = [];
@@ -165,12 +210,27 @@ window.GS = window.GS || {};
       if (!body(g, X, Y, Z, 0, -.02, 0)) { left.push(g); return; } g.p.set(X, Y, Z); g.st = 'pile'; pile.add(g); });
     held = left; GS.wasm.phys_wake(x, z, 2.5); sound('rustle', { v: .4, pan: pan(x) });
   }
-  function up() {
-    if (!hand.down) return; hand.down = false; hand.kind = -1; if (!held.length) return;
-    if (!overShelf()) { putDown(); if (!held.length) return; }
-    const n = held.length, by = {}; held.forEach(g => by[g.kind] = (by[g.kind] || 0) + 1); GS.S.bestHand = Math.max(GS.S.bestHand, n);
-    const gap = Math.min(.05, .75 / n), lot = { left: n, gain: 0, n }; let k = 0;
-    held.sort((a, b) => a.kind - b.kind); for (const g of held) toss(g, .02 + k++ * gap, C.handMult(by[g.kind]), lot, k); held = [];
+  function up(e) {
+    if (!hand.down || e.pointerId !== hand.pointer) return;
+    hand.down = false; hand.kind = -1;
+    if (!held.length) return;
+    if (e.type !== 'pointerup') { putDown(); return; }
+    aim(e);
+    const target = shelfAtPointer();
+    if (!target) { putDown(); return; }
+    // 골든타임에도 실제로 맞은 돌만 콤보와 판매에 포함한다.
+    const missed = held.filter(g => g.kind !== target.kind);
+    if (missed.length) {
+      missed.forEach((g, i) => rebound(g, target, i));
+      sound('deny', { pan: pan(target.x) });
+      held = held.filter(g => g.kind === target.kind);
+    }
+    const n = held.length;
+    if (!n) return;
+    GS.S.bestHand = Math.max(GS.S.bestHand, n);
+    const gap = Math.min(.05, .75 / n), lot = { left: n, gain: 0, n };
+    held.forEach((g, i) => toss(g, .02 + i * gap, C.handMult(n), lot, i + 1));
+    held = [];
   }
   function toss(g, delay, mult, lot, n) {
     const c = cells.find(c => c.kind === g.kind); if (!c) return kill(g); const cap = C.stat.shelf, idx = (c.items.length + c.inflight) % cap; c.inflight++;
@@ -232,6 +292,7 @@ window.GS = window.GS || {};
     }
     held.forEach((g, i) => { const a = i * 2.39996, r = .30 * Math.sqrt(i), y = i % 3 * .2; tmp.set(hand.p.x + Math.cos(a + t) * r, hand.p.y + y + Math.sin(t * 3 + i) * .04, hand.p.z + Math.sin(a + t) * r * .8);
       g.p.lerp(tmp, 1 - Math.exp(-(20 - Math.min(11, i * .15)) * dt)); g.s += (g.base * .92 - g.s) * dt * 8; tq.setFromAxisAngle(tmp2.set(.2, 1, .1).normalize(), dt * 1.4); g.q.premultiply(tq); });
+    stepRebounds(dt);
     // 물리
     let noise = 0; acc = Math.min(acc + dt, .07); while (acc >= 1 / 60) { acc -= 1 / 60; noise += w.phys_step(1 / 60); } if (noise > .9 && t - rustleAt > .09 && !crate) { rustleAt = t; sound('rustle', { v: clamp(noise / 9, .05, .5) }); }
     for (const g of pile) { const o = g.body * 16; g.p.set(bodies[o], bodies[o + 1], bodies[o + 2]); g.q.set(bodies[o + 8], bodies[o + 9], bodies[o + 10], bodies[o + 11]); }
@@ -242,7 +303,7 @@ window.GS = window.GS || {};
       if (k >= 1) { fly.splice(i--, 1); land(f); } }
     // 선반 위
     const waveK = t - wave;
-    cells.forEach((c, i) => { const hot = hand.down && c.kind === hand.kind; c.flash = Math.max(0, c.flash - dt * 1.5); GS.Shop?.setCell(i, c.items.length, C.stat.shelf, hot, c.flash);
+    cells.forEach((c, i) => { const hot = hand.down && (c.kind === hand.kind || (hand.any && held.some(g => g.kind === c.kind))); c.flash = Math.max(0, c.flash - dt * 1.5); GS.Shop?.setCell(i, c.items.length, C.stat.shelf, hot, c.flash);
       for (const g of c.items) { const s = g.to; g.bounce = (g.bounce || 0) * Math.exp(-9 * dt); g.p.lerp(tmp.set(s.x, s.y + Math.abs(Math.sin((g.bounce || 0) * 5)) * .06, s.z), 1 - Math.exp(-18 * dt)); g.q.slerp(pose(g), 1 - Math.exp(-10 * dt)); g.s += (s.s - g.s) * Math.min(1, dt * 10);
         const wv = Math.exp(-(((s.x + L.W) / (2 * L.W) * 1.4 - waveK) ** 2) * 18); g.glow += ((hot ? .35 : 0) + wv * .9 + (g.bounce > .3 ? .5 : 0) - g.glow) * Math.min(1, dt * 14); } });
     // 떠나는 원석(완판), 지오드 반쪽
@@ -252,7 +313,7 @@ window.GS = window.GS || {};
       if (k >= 1) { kill(g); leaving.splice(i--, 1); } }
     stepMoles(dt);
     // 말끔!
-    if (!delivery.done && delivery.n && !pile.size && !held.length && !fly.length && !crate && !geodes.length && !isGold && !moles.some(m => m.bag.length)) {
+    if (!delivery.done && delivery.n && !pile.size && !rebounds.length && !held.length && !fly.length && !crate && !geodes.length && !isGold && !moles.some(m => m.bag.length)) {
       delivery.done = true; calm = 2.1; wave = t; C.clear(delivery.value, delivery.n); sound('clear'); moles.forEach(m => { m.st = 'cheer'; m.wait = 1.6; });
       for (let i = 0; i < 26; i++) spark(rnd(-1, 1) * L.tray.hw, rnd(.05, .4), L.tray.z + rnd(-1, 1) * L.tray.hd, 0xfff1c9, rnd(.8, 1.7), new V(0, rnd(.4, 1.3), 0));
     }
@@ -291,7 +352,7 @@ window.GS = window.GS || {};
   function resize() { const p = canvas.parentElement; W = Math.max(200, p.clientWidth); H = Math.max(200, p.clientHeight); sizeUp(); canvas.style.width = '100%'; canvas.style.height = '100%'; cam.aspect = W / H; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); rebuild(); }
 
   GS.Game = {
-    paused: false, pour: () => pour(false), get truck() { return crate ? 0 : truckT; }, get pile() { return pile.size + geodes.length; }, get tidy() { return delivery.n ? clamp(1 - (pile.size + held.length) / delivery.n, 0, 1) : 1; },
+    paused: false, pour: () => pour(false), get truck() { return crate ? 0 : truckT; }, get pile() { return pile.size + rebounds.length + geodes.length; }, get tidy() { return delivery.n ? clamp(1 - (pile.size + held.length + rebounds.length) / delivery.n, 0, 1) : 1; },
     get goldGauge() { return gold() ? GS.S.gold / C.stat.gold : goldGauge; }, get goldLeft() { return GS.S.gold; },
     startGold() { if (GS.S.stage < 3 || goldGauge < 1 || gold()) return false; goldGauge = 0; GS.S.gold = C.stat.gold; GS.S.golds++; delivery.done = false; sound('gold'); wave = t; return true; },
     resize,
@@ -304,7 +365,7 @@ window.GS = window.GS || {};
       ring = new THREE.Group(); const rg = new THREE.Mesh(new THREE.RingGeometry(.955, 1, 72), new THREE.MeshBasicMaterial({ transparent: true, opacity: .6, depthTest: false, side: THREE.DoubleSide, toneMapped: false })); rg.rotation.x = -Math.PI / 2; rg.renderOrder = 5; ring.add(rg); scene.add(ring);
       const sc = document.createElement('canvas'); sc.width = sc.height = 64; const s = sc.getContext('2d'); s.translate(32, 32); const sg = s.createRadialGradient(0, 0, 0, 0, 0, 14); sg.addColorStop(0, '#fff'); sg.addColorStop(1, 'rgba(255,255,255,0)'); s.fillStyle = sg; s.fillRect(-32, -32, 64, 64); s.fillStyle = '#fff'; for (let i = 0; i < 2; i++) { s.beginPath(); s.moveTo(0, -31); s.quadraticCurveTo(2, -2, 31, 0); s.quadraticCurveTo(2, 2, 0, 31); s.quadraticCurveTo(-2, 2, -31, 0); s.quadraticCurveTo(-2, -2, 0, -31); s.fill(); }
       const pg2 = new THREE.BufferGeometry(); pg2.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NS * 3).fill(-99), 3)); pg2.setAttribute('color', new THREE.BufferAttribute(new Float32Array(NS * 3), 3)); sparks = new THREE.Points(pg2, new THREE.PointsMaterial({ size: .55, map: new THREE.CanvasTexture(sc), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); sparks.frustumCulled = false; scene.add(sparks); sp = Array.from({ length: NS }, () => ({ p: new V(), v: new V(), c: new THREE.Color(), t: 9, d: 1, s: 1 }));
-      canvas.style.touchAction = 'none'; canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointermove', e => { aim(e); over = true; }); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('lostpointercapture', up); canvas.addEventListener('pointerleave', () => { if (!hand.down) { over = false; hover = -1; } }); for (const n of ['touchstart', 'touchmove']) canvas.addEventListener(n, e => e.preventDefault(), { passive: false }); canvas.addEventListener('contextmenu', e => e.preventDefault());
+      canvas.style.touchAction = 'none'; canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointermove', e => { if (hand.down && hand.pointer !== e.pointerId) return; aim(e); over = true; }); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('lostpointercapture', up); canvas.addEventListener('pointerleave', () => { if (!hand.down) { over = false; hover = -1; } }); for (const n of ['touchstart', 'touchmove']) canvas.addEventListener(n, e => e.preventDefault(), { passive: false }); canvas.addEventListener('contextmenu', e => e.preventDefault());
       addEventListener('keydown', e => { if (e.code === 'Space' && !e.target.closest?.('button,input,a,[role=dialog]')) { e.preventDefault(); pour(false); } });
       new ResizeObserver(() => { const p = canvas.parentElement; if (Math.abs(p.clientWidth - W) > 1 || Math.abs(p.clientHeight - H) > 1) resize(); }).observe(canvas.parentElement);
       GS.on('stage', d => { if (GS.S.stage !== stage) { rebuild(); if (!d.quiet) { sound('expand'); wave = t; } GS.Audio?.setAmbience?.(GS.S.stage, true); } if (d.quiet) { clearAll(); } });
@@ -317,5 +378,5 @@ window.GS = window.GS || {};
     get level() { return level; }, get dressed() { return steady; },
     _dbg: { get gems() { return gems; }, get pile() { return pile; }, get cells() { return cells; }, get geodes() { return geodes; }, get cam() { return cam; }, get info() { return renderer.info.render; }, step, addGeode, set gauge(v) { goldGauge = v; }, set truck(v) { truckT = v; } },
   };
-  function clearAll() { [...gems].forEach(kill); fly = []; held = []; leaving.forEach(l => l.half && scene.remove(l.half)); leaving = []; geodes.forEach(g => { unbody(g); scene.remove(g.m); }); geodes = []; moles = []; cells.forEach(c => { c.items = []; c.inflight = 0; }); crate = null; GS.Shop?.setCrate(0, 40, 0, 0, false); delivery = { n: 0, value: 0, done: true }; truckT = 1; hand.down = false; }
+  function clearAll() { [...gems].forEach(kill); fly = []; held = []; rebounds = []; leaving.forEach(l => l.half && scene.remove(l.half)); leaving = []; geodes.forEach(g => { unbody(g); scene.remove(g.m); }); geodes = []; moles = []; cells.forEach(c => { c.items = []; c.inflight = 0; }); crate = null; GS.Shop?.setCrate(0, 40, 0, 0, false); delivery = { n: 0, value: 0, done: true }; truckT = 1; hand.down = false; }
 }

@@ -7,7 +7,7 @@
   const C = (h) => new T.Color(h);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const lerp = (a, b, t) => a + (b - a) * t;
-  const FONT = "Jua, 'IBM Plex Sans KR', sans-serif";
+  const FONT = "'Noto Serif KR', 'Batang', serif";
   const LABEL_H = 0.42; // label strip under every cubby
 
   function rng(seed) {
@@ -20,7 +20,7 @@
     { // 0 evening alley
       sky: '#4d8a94', ground: '#3a2016', key: '#ffd09a', keyI: 1.9, hemiI: 0.95,
       lamp: '#ffab55', lampI: 14, wall: '#ffffff', wood: '#a86f3e', wood2: '#7d4e2c', trim: '#c9955a',
-      inner: '#4a2f22', counter: '#2f6068', felt: '#10252d', tray: '#a9723f', metal: '#b79560',
+      inner: '#4a2f22', counter: '#646c43', felt: '#242d1c', tray: '#a9723f', metal: '#b79560',
       plate: ['#f6e7c6', '#dcc294', '#3a1d14', '#7d4e2c'], glow: '#ffb45c',
     },
     { // 1 small room
@@ -763,7 +763,7 @@
     const n = Math.max(7, Math.round(aw / 0.75)), sw = aw / n;
     for (let i = 0; i < n; i++) {
       const x = -aw / 2 + sw * (i + 0.5);
-      const col = i % 2 ? '#cbb597' : '#84404f';
+      const col = i % 2 ? '#f3dfb5' : '#90974d';
       B.box('matte', x, ay + 0.5, L.wallZ + 0.52, sw + 0.004, 0.08, 1.35, { c: col, rx: 0.62, cast: true, bevel: 0.01 });
       const s = new T.Shape();
       s.moveTo(-sw / 2, 0.22); s.lineTo(sw / 2, 0.22); s.lineTo(sw / 2, 0);
@@ -871,9 +871,9 @@
       g.strokeStyle = style.line; g.lineWidth = 7; g.beginPath(); g.roundRect(20, 20, cw - 40, ch - 40, 30); g.stroke();
       g.textAlign = 'center'; g.textBaseline = 'middle';
       let fs = ch * 0.6;
-      g.font = `${fs}px ${FONT}`;
+      g.font = `700 ${fs}px ${FONT}`;
       const mw = g.measureText(text).width;
-      if (mw > cw * 0.7) { fs *= (cw * 0.7) / mw; g.font = `${fs}px ${FONT}`; }
+      if (mw > cw * 0.7) { fs *= (cw * 0.7) / mw; g.font = `700 ${fs}px ${FONT}`; }
       g.shadowColor = style.shadow; g.shadowBlur = 22;
       g.fillStyle = style.text; g.fillText(text, cw / 2, ch / 2 + fs * 0.05);
       g.shadowBlur = 0; g.fillText(text, cw / 2, ch / 2 + fs * 0.05);
@@ -1156,9 +1156,9 @@
     let cs = h * (narrow ? 0.34 : 0.42), fs = h * 0.68;
     const dot = h * 0.17;
     const left = narrow ? 14 : 16 + dot * 2 + 8;
-    g.font = `${cs}px ${FONT}`;
+    g.font = `700 ${cs}px ${FONT}`;
     let cw = count ? g.measureText(count).width : 0;
-    g.font = `${fs}px ${FONT}`;
+    g.font = `700 ${fs}px ${FONT}`;
     const nw = g.measureText(name).width;
     let avail = w - left - cw - 24;
     if (narrow && name.includes(' ') && nw > (w - 24) * 1.2) {
@@ -1169,7 +1169,7 @@
         const m = Math.max(words.slice(0, i).join(' ').length, words.slice(i).join(' ').length);
         if (m < best) { best = m; cut = i; }
       }
-      g.fillStyle = tc; g.textBaseline = 'middle'; g.textAlign = 'center'; g.font = `${h * 0.37}px ${FONT}`;
+      g.fillStyle = tc; g.textBaseline = 'middle'; g.textAlign = 'center'; g.font = `700 ${h * 0.37}px ${FONT}`;
       g.fillText(words.slice(0, cut).join(' '), w / 2, h * 0.23, w - 20);
       g.fillText(words.slice(cut).join(' '), w / 2, h * 0.56, w - 20);
     } else {
@@ -1185,15 +1185,15 @@
       g.fillStyle = gc[1] || gc[0]; g.beginPath(); g.moveTo(16 + dot, cy - dot * 0.95); g.lineTo(16 + dot * 1.7, cy); g.lineTo(16 + dot, cy + dot * 0.4); g.lineTo(16 + dot * 0.35, cy); g.fill();
     }
     g.textBaseline = 'middle'; g.fillStyle = tc; g.textAlign = 'left';
-    g.save(); g.translate(left, h * 0.44); g.scale(squeeze, 1); g.font = `${fs}px ${FONT}`; g.fillText(name, 0, 0); g.restore();
-    g.textAlign = 'right'; g.font = `${cs}px ${FONT}`; g.fillText(count, w - 14, h * 0.46);
+    g.save(); g.translate(left, h * 0.44); g.scale(squeeze, 1); g.font = `700 ${fs}px ${FONT}`; g.fillText(name, 0, 0); g.restore();
+    g.textAlign = 'right'; g.font = `700 ${cs}px ${FONT}`; g.fillText(count, w - 14, h * 0.46);
     }
     // fill bar
     const bx = 18, bw = w - 36, by = h * 0.77, bh = h * 0.11;
     g.fillStyle = 'rgba(30,8,14,0.34)'; g.beginPath(); g.roundRect(bx, by, bw, bh, bh / 2); g.fill();
     const f = q.cap > 0 ? clamp(q.count / q.cap, 0, 1) : 0;
     if (f > 0) {
-      g.fillStyle = f >= 1 || hot ? '#e8356a' : '#0fa89d';
+      g.fillStyle = f >= 1 || hot ? '#ce771b' : '#72843b';
       g.beginPath(); g.roundRect(bx, by, Math.max(bh, bw * f), bh, bh / 2); g.fill();
       g.fillStyle = 'rgba(255,255,255,0.4)'; g.fillRect(bx + bh / 2, by + 1, Math.max(0, bw * f - bh), bh * 0.3);
     }
@@ -1288,7 +1288,7 @@
     S.fontHooked = true;
     const text = (GS.GEMS || []).map((g) => g.name).join('') + '원석상회0123456789/';
     // explicit load: Korean subsets of web fonts are only fetched when asked for
-    Promise.resolve(window.fontCss).then(() => document.fonts.load('64px Jua', text)).catch(() => {}).then(() => document.fonts.ready).then(redrawText);
+    Promise.resolve(window.fontCss).then(() => document.fonts.load('700 64px "Noto Serif KR"', text)).catch(() => {}).then(() => document.fonts.ready).then(redrawText);
   }
 
   // ---------------------------------------------------------------- delivery crate

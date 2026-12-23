@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>원석가게</title>
-<meta name="claude:search" content="원석가게는 원석 가게 사장님이 되어 보는 3D 웹 인크리멘탈 게임이에요. 탁자에 쏟아진 원석을 누른 채 쓸어 담아 선반에 정리하고, 번 돈으로 가게를 업그레이드해 골목 좌판에서 원석 궁전까지 키워요. 분홍 석영 장부 같은 화면에 도감과 보석함이 있어요.">
+<meta name="claude:search" content="원석가게는 원석 가게 사장님이 되어 보는 3D 웹 인크리멘탈 게임이에요. 탁자에 쏟아진 원석을 누른 채 쓸어 담아 선반에 정리하고, 번 돈으로 가게를 업그레이드해 골목 좌판에서 원석 궁전까지 키워요. 가게 장부에 도감과 보석함이 있어요.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<script>{ const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=Jua&display=swap"; window.fontCss = new Promise(r => { l.onload = l.onerror = r; setTimeout(r, 8000); }); document.head.append(l); }</script>
-<link rel="stylesheet" href="style.css">
+<script>{ const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@700&display=swap"; window.fontCss = new Promise(r => { l.onload = l.onerror = r; setTimeout(r, 8000); }); document.head.append(l); }</script>
+<link rel="stylesheet" href="style.css?v=olive-1">
 </head>
 <body>
 <div id="app">
   <main id="view">
-    <canvas id="stage" aria-label="원석 가게. 원석을 누른 채 쓸어 담고 놓으면 선반으로 날아가요."></canvas>
+    <canvas id="stage" aria-label="원석 가게. 원석을 누른 채 쓸어 담아 같은 종류의 칸에 놓으세요. 다른 칸에서는 튕겨 나와요."></canvas>
 <div id="loading" role="status"><p>가게 문을 여는 중이에요</p><b><i></i></b></div>
     <div id="hud">
       <div id="money-box">
@@ -51,7 +51,8 @@
     </div>
   </main>
   <aside id="panel" aria-label="가게 장부">
-    <div id="tabs" role="tablist"></div>
+    <div class="awning" aria-hidden="true"></div>
+    <div id="tabs" role="tablist" aria-label="가게 장부"></div>
     <button type="button" id="strip"></button>
     <div id="pages"></div>
   </aside>
@@ -69,9 +70,9 @@
 <script src="js/sound.js"></script>
 <script src="js/gems3d.js"></script>
 <script src="js/post.js"></script>
-<script src="js/shop3d.js"></script>
-<script src="js/play.js"></script>
-<script src="js/ui.js"></script>
+<script src="js/shop3d.js?v=olive-1"></script>
+<script src="js/play.js?v=olive-1"></script>
+<script src="js/ui.js?v=olive-1"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
